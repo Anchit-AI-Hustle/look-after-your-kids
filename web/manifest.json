@@ -1,0 +1,10 @@
+{
+  "name": "Look After Your Kids",
+  "short_name": "LookAfterKids",
+  "description": "Family, baby/infant local-edge nursery, child safe space, and school transport safety platform.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#1e3a5f",
+  "theme_color": "#1e3a5f",
+  "icons": []
+}

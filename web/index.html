@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Look After Your Kids - Family, Infant &amp; School Safety</title>
+  <meta name="theme-color" content="#1e3a5f" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <div>
+        <div class="brand-title">Look After Your Kids</div>
+        <div class="brand-sub">Family, Baby/Infant &amp; School Safety Platform</div>
+      </div>
+    </div>
+    <div class="mode-switch">
+      <button id="btn-parent" class="mode-btn active" onclick="switchPortal('parent')">Parent</button>
+      <button id="btn-child" class="mode-btn" onclick="switchPortal('child')">Child Safe Space</button>
+      <button id="btn-school" class="mode-btn" onclick="switchPortal('school')">School Portal</button>
+    </div>
+  </header>
+
+  <div class="notice-bar">
+    Hard-isolated from public CCTV apps. Baby nursery processing runs <strong>local-edge only</strong> (raw video/audio never uploaded). External school bus GPS: <strong>awaiting_authorized_credentials</strong>.
+  </div>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar"></aside>
+    <main id="main-content" class="main-content">
+      <div class="loading">Loading Look After Your Kids...</div>
+    </main>
+  </div>
+
+  <nav id="mobile-nav" class="mobile-nav"></nav>
+  <script src="app.js"></script>
+</body>
+</html>

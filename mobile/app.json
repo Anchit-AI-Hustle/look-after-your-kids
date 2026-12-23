@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "Look After Your Kids",
+    "slug": "look-after-your-kids",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "com.anchittandon.lookafteryourkids",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Used for transparent Safe Zone check-ins visible to both parent and child.",
+        "NSUserNotificationUsageDescription": "Used for critical child SOS alerts and nursery local-edge alerts."
+      }
+    },
+    "android": {
+      "package": "com.anchittandon.lookafteryourkids",
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "POST_NOTIFICATIONS",
+        "FOREGROUND_SERVICE"
+      ]
+    },
+    "plugins": [
+      "expo-location",
+      "expo-notifications"
+    ]
+  }
+}
