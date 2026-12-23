@@ -1,0 +1,23 @@
+name: Look After Your Kids CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt httpx
+      - name: Run isolation, DPDP, and local-edge nursery tests
+        run: python -m unittest discover -s tests -v
+      - name: Verify zero em-dashes or en-dashes
+        run: |
+          python -c "import pathlib, sys; bad=[str(p) for p in pathlib.Path('.').rglob('*') if p.is_file() and '.git' not in p.parts and any(c in p.read_text(errors='ignore') for c in ('\u2014','\u2013'))]; sys.exit('Dashes found: '+str(bad)) if bad else print('Zero em/en dashes verified.')"

@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: look-after-your-kids-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: LAYK_CORS_ORIGINS
+        value: https://look-after-your-kids.anchit-tandon.com
