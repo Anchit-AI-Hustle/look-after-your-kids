@@ -403,15 +403,20 @@ async function renderParent() {
     }
     main.innerHTML = `
       <div class="hero-banner">
-        <div>
-          <h1 class="hero-title">Welcome back, ${esc((state.user && state.user.full_name) || "Meera Sharma (Family Preview)")}</h1>
-          <p class="hero-sub">Isolated Family Tenant: ${esc((state.user && state.user.family_id) || "fam_sharma_01")} | DPDP Act 2023 Section 9 Compliant</p>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="btn" style="background:#fff;color:var(--primary);" onclick="switchPortal('baby')">Open Baby Nursery</button>
-          <button class="btn" style="background:rgba(255,255,255,0.18);color:#fff;border-color:rgba(255,255,255,0.35);" onclick="doLogout()">Sign Out</button>
+        <div class="hero-visual-grid">
+          <div>
+            <h1 class="hero-title">Welcome back, ${esc((state.user && state.user.full_name) || "Meera Sharma (Family Preview)")}</h1>
+            <p class="hero-sub">Multi-Room Smart Home Edge Cameras + Safe Zones + DPDP Act 2023 Section 9 Compliant</p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
+              <button class="btn" style="background:#fff;color:var(--primary);" onclick="switchPortal('baby')">Open Smart Room Cameras (4 Active)</button>
+              <button class="btn" style="background:rgba(255,255,255,0.18);color:#fff;border-color:rgba(255,255,255,0.35);" onclick="switchTab('zones')">Safe Zones Map</button>
+              ${state.token ? `<button class="btn" style="background:rgba(255,255,255,0.18);color:#fff;border-color:rgba(255,255,255,0.35);" onclick="doLogout()">Sign Out</button>` : ""}
+            </div>
+          </div>
+          <img src="assets/family-safety-hero.webp" alt="Family safety overview" class="hero-art-img" />
         </div>
       </div>
+      <div id="parent-room-wall-mount"></div>
       ${localBannerHtml()}
       <div class="grid-cards">
         ${ov.children.map((c) => `
@@ -448,6 +453,13 @@ async function renderParent() {
       </div>
     `;
     initSafeZonesMap("overview-zones-map", zones);
+    if (window.LAYKModules) {
+      window.LAYKModules.renderSmartRoomWall(document.getElementById("parent-room-wall-mount"), function (rm) {
+        const d = getDemoState();
+        d.ai_alerts.unshift({ id: `ai_rm_${Date.now().toString().slice(-4)}`, title: rm.name, detail: rm.hazardLabel, status: "open" });
+        saveDemoState(d);
+      });
+    }
     return;
   }
 
@@ -634,34 +646,30 @@ async function renderBabyPortal() {
   if (state.tab === "nursery") {
     main.innerHTML = `
       <div class="hero-banner">
-        <div>
-          <h1 class="hero-title">${esc(baby.display_name)} - Nursery Monitor</h1>
-          <p class="hero-sub">Local-edge home Wi-Fi processing only. Raw video and audio never leave your home network.</p>
+        <div class="hero-visual-grid">
+          <div>
+            <h1 class="hero-title">${esc(baby.display_name)} - Smart Room Cameras &amp; Nursery Hub</h1>
+            <p class="hero-sub">Every room camera runs continuous local-edge hazard &amp; acoustic analysis on your home Wi-Fi (0 KB cloud video upload).</p>
+          </div>
+          <img src="assets/nursery-edge-hero.webp" alt="Local-edge baby nursery monitor" class="hero-art-img" />
         </div>
-        <button class="btn" style="background:rgba(255,255,255,0.18);color:#fff;border-color:rgba(255,255,255,0.35);" onclick="doLogout()">Sign Out</button>
       </div>
       ${localBannerHtml()}
       <div class="card" style="border-color:#7c3aed;background:#ede9fe;font-size:12.5px;padding:12px 16px;">
         <strong>CDSCO Non-Medical Disclaimer:</strong> Routine care and local-edge visual convenience tool only. Not a medical device; makes zero SIDS, apnea, oxygen, or clinical claims.
       </div>
+      <div id="baby-room-wall-mount"></div>
       <div class="grid-2">
-        <div class="nursery-stage">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span class="badge" style="background:rgba(255,255,255,0.18);color:#fff;">LOCAL_EDGE_ONLY (LAN)</span>
-            <button class="btn btn-sm" style="background:rgba(255,255,255,0.18);color:#fff;border-color:rgba(255,255,255,0.3);" onclick="toggleNurseryShutter()">${state.nurseryShutterClosed ? "Open Privacy Shutter" : "Close Privacy Shutter"}</button>
-          </div>
-          <div style="text-align:center;padding:10px 0;">
-            <svg width="78" height="58" viewBox="0 0 80 60" fill="none" stroke="#ddd6fe" stroke-width="2">
-              <rect x="10" y="14" width="60" height="34" rx="8"></rect>
-              <line x1="22" y1="14" x2="22" y2="48"></line><line x1="34" y1="14" x2="34" y2="48"></line><line x1="46" y1="14" x2="46" y2="48"></line><line x1="58" y1="14" x2="58" y2="48"></line>
-              <line x1="16" y1="48" x2="16" y2="56"></line><line x1="64" y1="48" x2="64" y2="56"></line>
-            </svg>
-            <div style="font-size:15px;font-weight:900;margin-top:4px;">${state.nurseryShutterClosed ? "Privacy Shutter Closed" : "Local LAN Nursery Camera Standby"}</div>
+        <div class="nursery-stage" style="padding:0;overflow:hidden;position:relative;">
+          ${state.nurseryShutterClosed
+            ? `<div style="padding:28px;text-align:center;"><div style="font-size:16px;font-weight:900;">Nursery Privacy Shutter Closed</div><p style="font-size:12.5px;opacity:0.85;">Lens and microphone muted locally.</p></div>`
+            : `<img src="assets/nursery-edge-hero.webp" alt="Nursery crib local-edge view" style="width:100%;height:215px;object-fit:cover;display:block;" />`}
+          <div style="padding:14px 18px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span class="badge" style="background:rgba(255,255,255,0.18);color:#fff;">LOCAL_EDGE_ONLY (LAN)</span>
+              <button class="btn btn-sm" style="background:rgba(255,255,255,0.18);color:#fff;border-color:rgba(255,255,255,0.3);" onclick="toggleNurseryShutter()">${state.nurseryShutterClosed ? "Open Privacy Shutter" : "Close Privacy Shutter"}</button>
+            </div>
             ${nurseryWaveformSvg(state.nurseryShutterClosed)}
-          </div>
-          <div style="display:flex;justify-content:space-between;font-size:12px;opacity:0.9;">
-            <span>Cloud Upload: 0 KB (Blocked)</span>
-            <span>Acoustic Cry Nudge: Local Only</span>
           </div>
         </div>
         <div class="card" style="margin-bottom:0;">
@@ -683,7 +691,14 @@ async function renderBabyPortal() {
       </div>
       <div class="card"><div class="card-title"><span>Today's Nursery Care Activity Chart</span><span class="badge badge-info">Non-Medical Log</span></div><div style="height:200px;position:relative;"><canvas id="baby-routine-chart"></canvas></div></div>
     `;
-    if (window.LAYKModules) window.LAYKModules.renderBabyRoutineChart("baby-routine-chart", logs);
+    if (window.LAYKModules) {
+      window.LAYKModules.renderBabyRoutineChart("baby-routine-chart", logs);
+      window.LAYKModules.renderSmartRoomWall(document.getElementById("baby-room-wall-mount"), function (rm) {
+        const d = getDemoState();
+        d.ai_alerts.unshift({ id: `ai_rm_${Date.now().toString().slice(-4)}`, title: rm.name, detail: rm.hazardLabel, status: "open" });
+        saveDemoState(d);
+      });
+    }
     return;
   }
 
@@ -802,11 +817,13 @@ async function renderChild() {
   if (state.tab === "home") {
     main.innerHTML = `
       <div class="hero-banner">
-        <div>
-          <h1 class="hero-title">Hi, ${esc((state.user && state.user.full_name) || "Ananya")}</h1>
-          <p class="hero-sub">Your safe space. Everything here is transparent - no hidden tracking.</p>
+        <div class="hero-visual-grid">
+          <div>
+            <h1 class="hero-title">Hi, ${esc((state.user && state.user.full_name) || "Ananya")}</h1>
+            <p class="hero-sub">Your safe space. Everything here is transparent - no hidden tracking.</p>
+          </div>
+          <img src="assets/child-safespace-hero.webp" alt="Child safe space" class="hero-art-img" />
         </div>
-        <button class="btn" style="background:rgba(255,255,255,0.18);color:#fff;border-color:rgba(255,255,255,0.35);" onclick="doLogout()">Sign Out</button>
       </div>
       ${localBannerHtml()}
       <div class="card" style="background:var(--accent-soft);border-color:var(--accent);">

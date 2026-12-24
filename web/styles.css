@@ -313,3 +313,106 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1
   .mobile-nav { display: flex; }
   .fam-container { padding: 14px; }
 }
+
+.hero-visual-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(240px, 1fr);
+  gap: 18px;
+  align-items: center;
+  width: 100%;
+}
+@media (max-width: 820px) { .hero-visual-grid { grid-template-columns: 1fr; } }
+.hero-art-img {
+  width: 100%;
+  height: 195px;
+  object-fit: cover;
+  border-radius: 18px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.22);
+  display: block;
+}
+
+.room-cam-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(255px, 1fr));
+  gap: 14px;
+}
+.room-cam-card {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+.room-cam-stage {
+  position: relative;
+  height: 175px;
+  background: #1e1b4b;
+  overflow: hidden;
+}
+.room-cam-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.room-roi-box {
+  position: absolute;
+  left: 16%;
+  top: 26%;
+  width: 68%;
+  height: 54%;
+  border: 2px solid #34d399;
+  border-radius: 10px;
+  box-shadow: 0 0 16px rgba(52, 211, 153, 0.45);
+  color: #ecfdf5;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  padding: 4px 8px;
+  background: rgba(16, 185, 129, 0.08);
+  pointer-events: none;
+}
+.room-shutter-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(145deg, #1e1b4b, #312e81);
+  color: #e0e7ff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 12px;
+  text-align: center;
+  padding: 12px;
+}
+.room-cam-hud-top {
+  position: absolute;
+  top: 8px; left: 8px; right: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.room-fps-chip {
+  background: rgba(15, 23, 42, 0.78);
+  color: #e2e8f0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+.room-cam-hud-bot {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  background: linear-gradient(transparent, rgba(15, 23, 42, 0.88));
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 14px 10px 7px;
+  display: flex;
+  justify-content: space-between;
+}
+.room-cam-meta { padding: 12px 14px; }
