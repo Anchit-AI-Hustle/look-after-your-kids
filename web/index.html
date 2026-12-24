@@ -10,35 +10,42 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body class="portal-parent">
-  <header class="topbar">
-    <div class="brand">
-      <div class="brand-emblem">LYK</div>
+  <header class="fam-header">
+    <div class="fam-brand">
+      <div class="fam-logo">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M12 3l7 4v5c0 4.5-3 8.3-7 9.5-4-1.2-7-5-7-9.5V7l7-4z"></path>
+          <path d="M9.5 12.2l1.8 1.8 3.6-3.8"></path>
+        </svg>
+      </div>
       <div>
-        <div class="brand-title">Look After Your Kids</div>
-        <div class="brand-sub" id="brand-sub">Family, Baby/Infant &amp; School Safety Ecosystem</div>
+        <div class="fam-title">Look After Your Kids</div>
+        <div class="fam-sub" id="brand-sub">Parent Family Safety, Safe Zones &amp; DPDP Consent Hub</div>
       </div>
     </div>
-    <div class="topbar-right">
+
+    <div class="fam-controls">
       <span id="conn-pill" class="conn-pill">Checking API...</span>
-      <div class="mode-switch">
-        <button id="btn-parent" class="mode-btn active" onclick="switchPortal('parent')">Parent</button>
-        <button id="btn-baby" class="mode-btn" onclick="switchPortal('baby')">Baby Hub</button>
-        <button id="btn-child" class="mode-btn" onclick="switchPortal('child')">Child Safe Space</button>
-        <button id="btn-school" class="mode-btn" onclick="switchPortal('school')">School Portal</button>
+      <div class="portal-tabs">
+        <button id="btn-parent" class="ptab active" onclick="switchPortal('parent')">Parent</button>
+        <button id="btn-baby" class="ptab" onclick="switchPortal('baby')">Baby Nursery</button>
+        <button id="btn-child" class="ptab" onclick="switchPortal('child')">Child Safe Space</button>
+        <button id="btn-school" class="ptab" onclick="switchPortal('school')">School Portal</button>
       </div>
     </div>
   </header>
 
-  <div class="notice-bar">
-    Hard-isolated from public CCTV apps. Baby nursery runs <strong>local-edge Wi-Fi only</strong> (0 cloud video/audio upload). Bus GPS (AIS-140): <strong>awaiting_authorized_credentials</strong>. Childline: <a href="tel:1098" style="color:inherit;font-weight:800;">1098</a>.
+  <div class="trust-strip">
+    <span>Hard-isolated family safety platform. Baby nursery runs <strong>local-edge Wi-Fi only</strong> (0 cloud video/audio upload). Bus GPS (AIS-140): <strong>awaiting_authorized_credentials</strong>. Childline: <a href="tel:1098" class="trust-dial">1098</a></span>
   </div>
 
-  <div class="layout">
-    <aside id="sidebar" class="sidebar"></aside>
-    <main id="main-content" class="main-content">
-      <div class="loading">Loading Look After Your Kids...</div>
-    </main>
+  <div class="subnav-wrap">
+    <nav id="subnav" class="subnav-pills"></nav>
   </div>
+
+  <main id="main-content" class="fam-container">
+    <div class="loading">Loading Look After Your Kids...</div>
+  </main>
 
   <nav id="mobile-nav" class="mobile-nav"></nav>
 
