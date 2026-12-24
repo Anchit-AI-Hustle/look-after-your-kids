@@ -311,23 +311,29 @@
     var el = document.getElementById(elId);
     if (!el || typeof L === "undefined") return;
     if (schoolMap) { schoolMap.remove(); schoolMap = null; }
-    var map = L.map(elId, { minZoom: 2, maxZoom: 22, worldCopyJump: true, zoomSnap: 0.5 }).setView([28.56, 77.36], 12);
-    var osm = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxNativeZoom: 18, maxZoom: 22, attribution: "&copy; OpenStreetMap contributors" });
-    var sat = L.layerGroup([
+    var map = L.map(elId, { minZoom: 2, maxZoom: 22, worldCopyJump: true, zoomSnap: 0.5 }).setView([28.56, 77.36], 13);
+    var osmHousesShops = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxNativeZoom: 19, maxZoom: 22, attribution: "&copy; OpenStreetMap contributors" });
+    var voyagerHD = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", { subdomains: "abcd", maxNativeZoom: 20, maxZoom: 22, attribution: "&copy; OpenStreetMap &copy; CARTO" });
+    var satHybrid = L.layerGroup([
       L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxNativeZoom: 16, maxZoom: 22, attribution: "Tiles &copy; Esri" }),
       L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", { maxNativeZoom: 15, maxZoom: 22 }),
     ]);
-    osm.addTo(map);
-    L.control.layers({ "Street Map (OSM)": osm, "Satellite Hybrid (HD)": sat }, null, { position: "topright" }).addTo(map);
+    osmHousesShops.addTo(map);
+    L.control.layers({
+      "Houses, Streets & Shops (OSM 2-22)": osmHousesShops,
+      "HD Streets & Landmarks (CARTO 2-22)": voyagerHD,
+      "Satellite Hybrid (Aerial 2-22)": satHybrid,
+    }, null, { position: "topright" }).addTo(map);
     var allPts = SCHOOL_CORRIDOR_POINTS.slice();
     L.polyline(SCHOOL_CORRIDOR_POINTS, { color: "#0284c7", weight: 5, opacity: 0.85 }).addTo(map).bindPopup("<strong>Route 14 - School Bus Corridor</strong><br/>Live GPS: awaiting_authorized_credentials (AIS-140)");
     SCHOOL_GREYSPOTS.forEach(function (g) {
       allPts.push([g.lat, g.lon]);
+      var sv = "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=" + g.lat + "," + g.lon;
       L.circleMarker([g.lat, g.lon], { radius: 8, color: "#fef3c7", weight: 2, fillColor: "#d97706", fillOpacity: 0.92 })
         .addTo(map)
-        .bindPopup("<strong>School-Zone Greyspot: " + g.name + "</strong><br/>Near-Miss Risk (Demo): " + g.risk + "/100<br/>Recommended Fix: " + g.fix);
+        .bindPopup("<strong>School-Zone Greyspot: " + g.name + "</strong><br/>Near-Miss Risk (Demo): " + g.risk + "/100<br/>Recommended Fix: " + g.fix + "<div style='margin-top:6px;'><a class='btn btn-sm' href='" + sv + "' target='_blank' rel='noopener' style='text-decoration:none;'>Street View 360</a></div>");
     });
-    map.fitBounds(L.latLngBounds(allPts).pad(0.22), { maxZoom: 14 });
+    map.fitBounds(L.latLngBounds(allPts).pad(0.22), { maxZoom: 15 });
     schoolMap = map;
   }
 

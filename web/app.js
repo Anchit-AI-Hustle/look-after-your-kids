@@ -356,26 +356,47 @@ function nurseryWaveformSvg(closed) {
   `;
 }
 
+function zoomSafeZoneStreet(lat, lon) {
+  if (!state.mapInstance) return;
+  state.mapInstance.flyTo([Number(lat), Number(lon)], 19, { duration: 1.0 });
+}
+
 function initSafeZonesMap(elId, zones) {
   const el = document.getElementById(elId);
   if (!el || typeof L === "undefined") return;
   destroyMap();
   const center = zones.length ? [zones[0].lat, zones[0].lon] : [28.5721, 77.3622];
-  const map = L.map(elId, { minZoom: 2, maxZoom: 22, worldCopyJump: true, zoomSnap: 0.5 }).setView(center, 13);
-  const osm = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxNativeZoom: 18, maxZoom: 22, attribution: "&copy; OpenStreetMap contributors" });
-  const sat = L.layerGroup([
+  const map = L.map(elId, { minZoom: 2, maxZoom: 22, worldCopyJump: true, zoomSnap: 0.5 }).setView(center, 15);
+  const osmHousesShops = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxNativeZoom: 19,
+    maxZoom: 22,
+    attribution: "&copy; OpenStreetMap contributors",
+  });
+  const voyagerHD = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+    subdomains: "abcd",
+    maxNativeZoom: 20,
+    maxZoom: 22,
+    attribution: "&copy; OpenStreetMap &copy; CARTO",
+  });
+  const satHybrid = L.layerGroup([
     L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxNativeZoom: 16, maxZoom: 22, attribution: "Tiles &copy; Esri" }),
     L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", { maxNativeZoom: 15, maxZoom: 22 }),
   ]);
-  osm.addTo(map);
-  L.control.layers({ "Street Map (OSM)": osm, "Satellite Hybrid (HD)": sat }, null, { position: "topright" }).addTo(map);
+  osmHousesShops.addTo(map);
+  L.control.layers({
+    "Houses, Streets & Shops (OSM 2-22)": osmHousesShops,
+    "HD Streets & Landmarks (CARTO 2-22)": voyagerHD,
+    "Satellite Hybrid (Aerial 2-22)": satHybrid,
+  }, null, { position: "topright" }).addTo(map);
   const pts = [];
   zones.forEach((z) => {
     pts.push([z.lat, z.lon]);
-    L.circle([z.lat, z.lon], { color: "#16a34a", fillColor: "#22c55e", fillOpacity: 0.22, radius: Number(z.radius_meters || 200) }).addTo(map).bindPopup(`<strong>${esc(z.label)}</strong><br/>Safe Zone Radius: ${esc(z.radius_meters)}m`);
-    L.marker([z.lat, z.lon]).addTo(map).bindPopup(`<strong>${esc(z.label)}</strong>`);
+    const sv = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${z.lat},${z.lon}`;
+    const pop = `<strong>${esc(z.label)}</strong><br/>Safe Zone Radius: ${esc(z.radius_meters)}m<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;"><button class="btn btn-primary btn-sm" onclick="zoomSafeZoneStreet(${z.lat},${z.lon})">Zoom House/Street (z19)</button><a class="btn btn-sm" href="${sv}" target="_blank" rel="noopener" style="text-decoration:none;">Street View 360</a></div>`;
+    L.circle([z.lat, z.lon], { color: "#16a34a", fillColor: "#22c55e", fillOpacity: 0.22, radius: Number(z.radius_meters || 200) }).addTo(map).bindPopup(pop);
+    L.marker([z.lat, z.lon]).addTo(map).bindPopup(pop);
   });
-  if (pts.length > 1) map.fitBounds(L.latLngBounds(pts).pad(0.28), { maxZoom: 15 });
+  if (pts.length > 1) map.fitBounds(L.latLngBounds(pts).pad(0.28), { maxZoom: 16 });
   state.mapInstance = map;
 }
 
