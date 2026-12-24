@@ -11,6 +11,7 @@ const state = {
   user: JSON.parse(localStorage.getItem("layk_user") || "null"),
   authMode: "login",
   pendingSignup: null,
+  showAuthPanel: false,
   apiOnline: null,
   nurseryShutterClosed: false,
   mapInstance: null,
@@ -173,6 +174,11 @@ function destroyMap() {
   }
 }
 
+function openAuthView() {
+  state.showAuthPanel = !state.showAuthPanel;
+  render();
+}
+
 function enterDemoPortal() {
   const role = roleForPortal(state.portal);
   state.token = `local_demo_${role}`;
@@ -279,6 +285,7 @@ async function doPhoneAuth(ev) {
     state.user = data.user;
     state.pendingSignup = null;
     state.authMode = "login";
+    state.showAuthPanel = false;
     localStorage.setItem("layk_token", state.token);
     localStorage.setItem("layk_user", JSON.stringify(state.user));
     render();
@@ -311,6 +318,7 @@ async function doPhoneAuth(ev) {
     state.user = { id: rec.id, phone: rec.phone, full_name: rec.full_name, role: rec.role, family_id: rec.family_id, school_id: rec.school_id, local_only: true };
     state.pendingSignup = null;
     state.authMode = "login";
+    state.showAuthPanel = false;
     localStorage.setItem("layk_token", state.token);
     localStorage.setItem("layk_user", JSON.stringify(state.user));
     render();
@@ -387,8 +395,8 @@ async function renderParent() {
     main.innerHTML = `
       <div class="hero-banner">
         <div>
-          <h1 class="hero-title">Welcome back, ${esc(state.user.full_name)}</h1>
-          <p class="hero-sub">Isolated Family Tenant: ${esc(state.user.family_id || "fam_sharma_01")} | DPDP Act 2023 Section 9 Compliant</p>
+          <h1 class="hero-title">Welcome back, ${esc((state.user && state.user.full_name) || "Meera Sharma (Family Preview)")}</h1>
+          <p class="hero-sub">Isolated Family Tenant: ${esc((state.user && state.user.family_id) || "fam_sharma_01")} | DPDP Act 2023 Section 9 Compliant</p>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="btn" style="background:#fff;color:var(--primary);" onclick="switchPortal('baby')">Open Baby Nursery</button>
@@ -786,7 +794,7 @@ async function renderChild() {
     main.innerHTML = `
       <div class="hero-banner">
         <div>
-          <h1 class="hero-title">Hi, ${esc(state.user.full_name || "Friend")}</h1>
+          <h1 class="hero-title">Hi, ${esc((state.user && state.user.full_name) || "Ananya")}</h1>
           <p class="hero-sub">Your safe space. Everything here is transparent - no hidden tracking.</p>
         </div>
         <button class="btn" style="background:rgba(255,255,255,0.18);color:#fff;border-color:rgba(255,255,255,0.35);" onclick="doLogout()">Sign Out</button>
@@ -886,7 +894,7 @@ async function sendChildSos() {
     } catch { updateConnPill(false); }
   }
   const demo = getDemoState();
-  demo.sos_alerts.unshift({ id: `sos_${Date.now().toString().slice(-5)}`, title: `${state.user.full_name || "Child"} pressed One-Touch Child SOS`, status: "open" });
+  demo.sos_alerts.unshift({ id: `sos_${Date.now().toString().slice(-5)}`, title: `${(state.user && state.user.full_name) || "Ananya"} pressed One-Touch Child SOS`, status: "open" });
   saveDemoState(demo);
   out.innerHTML = `<span class="badge badge-red">SOS Sent</span> Alert added to Parent Portal (Priority 1 Red). You can also dial Childline <strong>1098</strong> or <strong>112</strong>.`;
 }
@@ -936,8 +944,8 @@ async function renderSchool() {
     main.innerHTML = `
       <div class="hero-banner">
         <div>
-          <h1 class="hero-title">School Safety Operations (${esc((ov && ov.school_id) || state.user.school_id || "sch_lotus_01")})</h1>
-          <p class="hero-sub">Signed in as ${esc(state.user.full_name)} (${esc(state.user.role)})</p>
+          <h1 class="hero-title">School Safety Operations (${esc((ov && ov.school_id) || (state.user && state.user.school_id) || "sch_lotus_01")})</h1>
+          <p class="hero-sub">Signed in as ${esc((state.user && state.user.full_name) || "Meera Sharma (Family Preview)")} (${esc((state.user && state.user.role) || roleForPortal(state.portal))})</p>
         </div>
         <button class="btn" style="background:rgba(255,255,255,0.18);color:#fff;border-color:rgba(255,255,255,0.35);" onclick="doLogout()">Sign Out</button>
       </div>
@@ -1058,7 +1066,9 @@ async function render() {
   destroyMap();
   renderNav();
   const main = document.getElementById("main-content");
-  if (needsAuth()) {
+  const authBtn = document.getElementById("btn-auth-modal");
+  if (authBtn) authBtn.textContent = (state.user && state.token) ? `${state.user.full_name.split(" ")[0]} (Account)` : "Sign In (PIN)";
+  if (state.showAuthPanel) {
     const isSignup = state.authMode === "signup";
     const pending = state.pendingSignup;
     const prePhone = pending ? pending.phone : "";
@@ -1070,7 +1080,7 @@ async function render() {
           <h1 class="hero-title">${pending ? "Complete Quick Sign-Up" : isSignup ? "Create Account & Set 4-Digit PIN" : "Welcome to Look After Your Kids"}</h1>
           <p class="hero-sub">Sign in to ${esc(portalLabel)} with your 10-digit mobile number &amp; 4-digit PIN, or launch the 1-Click Interactive Preview.</p>
         </div>
-        <button class="btn" style="background:#fff;color:var(--primary);" onclick="enterDemoPortal()">1-Click Preview ${esc(state.portal.toUpperCase())}</button>
+        <button class="btn" style="background:#fff;color:var(--primary);" onclick="openAuthView()">Back to ${esc(state.portal.toUpperCase())} View</button>
       </div>
       <div class="card">
         <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
