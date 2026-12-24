@@ -403,7 +403,7 @@ function safeZoneMapToolbarHtml() {
   return `
     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
       <form onsubmit="searchSafeZonePlace(event)" style="display:flex;align-items:center;gap:6px;">
-        <input id="layk-map-search-q" type="text" placeholder="Search home, school, street (e.g. GK2 New Delhi, Sec 50 Noida)" style="width:270px;padding:6px 9px;font-size:12px;" />
+        <input id="layk-map-search-q" type="text" placeholder="Search any home, school, street or city (India &amp; Global)" style="width:270px;padding:6px 9px;font-size:12px;" />
         <button type="submit" class="btn btn-primary btn-sm">Zoom Street</button>
       </form>
       <span id="layk-map-search-status" style="font-size:11.5px;color:var(--primary);"></span>
@@ -411,9 +411,56 @@ function safeZoneMapToolbarHtml() {
       <button type="button" class="btn btn-sm" onclick="setSafeZoneZoom(13)">City</button>
       <button type="button" class="btn btn-sm" onclick="setSafeZoneZoom(19)">Street z19</button>
       <button type="button" class="btn btn-sm" onclick="setSafeZoneZoom(21)">House z21</button>
+      <button type="button" class="btn btn-primary btn-sm" onclick="openLaykStreetViewAtCenter()">Real Street View 360</button>
       <span id="layk-zoom-badge" class="badge badge-info" style="font-size:11px;">Zoom 15 / 22</span>
     </div>
   `;
+}
+
+function laykStreetViewCardHtml(lat, lon, label) {
+  const la = Number(lat || 28.5721), lo = Number(lon || 77.3622);
+  const title = label || "Home / School Street View (Click any road on map to inspect)";
+  return `
+    <div id="layk-sv-card" class="card" style="margin-top:12px;border-color:var(--primary);">
+      <div class="card-title" style="flex-wrap:wrap;gap:8px;">
+        <span><strong id="layk-sv-title">Real Street View 360: ${esc(title)}</strong><div id="layk-sv-coords" style="font-size:11.5px;color:var(--muted);font-weight:400;">${la.toFixed(5)}, ${lo.toFixed(5)} | Real-world street view of houses, shops, roads &amp; school gates</div></span>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm" onclick="rotateLaykStreetView(0)">North</button>
+          <button type="button" class="btn btn-sm" onclick="rotateLaykStreetView(90)">East</button>
+          <button type="button" class="btn btn-sm" onclick="rotateLaykStreetView(180)">South</button>
+          <button type="button" class="btn btn-sm" onclick="rotateLaykStreetView(270)">West</button>
+          <a id="layk-sv-ext" class="btn btn-primary btn-sm" target="_blank" rel="noopener" style="text-decoration:none;" href="https://www.google.com/maps/@?api=1&amp;map_action=pano&amp;viewpoint=${la},${lo}">Open Fullscreen 360</a>
+        </div>
+      </div>
+      <iframe id="layk-sv-iframe" src="https://maps.google.com/maps?q=&amp;layer=c&amp;cbll=${la},${lo}&amp;cbp=12,0,0,0,0&amp;output=svembed" style="width:100%;height:360px;border:0;border-radius:12px;background:#0f172a;display:block;" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen title="Real Street View 360"></iframe>
+    </div>
+  `;
+}
+
+function openLaykStreetView(lat, lon, label, heading) {
+  state.sv = { lat: Number(lat), lon: Number(lon), label: label || "Selected Street", heading: heading != null ? Number(heading) : ((state.sv && state.sv.heading) || 0) };
+  const fr = document.getElementById("layk-sv-iframe");
+  const ti = document.getElementById("layk-sv-title");
+  const co = document.getElementById("layk-sv-coords");
+  const ex = document.getElementById("layk-sv-ext");
+  if (!fr) return;
+  if (ti) ti.textContent = "Real Street View 360: " + state.sv.label;
+  if (co) co.textContent = `${state.sv.lat.toFixed(5)}, ${state.sv.lon.toFixed(5)} | Heading ${state.sv.heading} deg | Click any road on map to inspect houses, shops & school gates`;
+  fr.src = `https://maps.google.com/maps?q=&layer=c&cbll=${state.sv.lat},${state.sv.lon}&cbp=12,${state.sv.heading},0,0,0&output=svembed`;
+  if (ex) ex.href = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${state.sv.lat},${state.sv.lon}&heading=${state.sv.heading}`;
+}
+
+function rotateLaykStreetView(h) {
+  const s = state.sv || { lat: 28.5721, lon: 77.3622, label: "Selected Street" };
+  openLaykStreetView(s.lat, s.lon, s.label, h);
+}
+
+function openLaykStreetViewAtCenter() {
+  if (!state.mapInstance) return;
+  const c = state.mapInstance.getCenter();
+  openLaykStreetView(c.lat, c.lng, "Current Map Center", 0);
+  const card = document.getElementById("layk-sv-card");
+  if (card) card.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 async function searchSafeZonePlace(ev) {
@@ -423,7 +470,7 @@ async function searchSafeZonePlace(ev) {
   if (!inp || !state.mapInstance) return;
   const q = inp.value.trim();
   if (!q) return;
-  if (st) st.textContent = "Searching India...";
+  if (st) st.textContent = "Searching location...";
   const expanded = expandLaykIndiaQuery(q);
   const low = q.toLowerCase();
   let hit = (q.length <= 14) ? LAYK_LOCAL_PLACES.find((p) => p.keys.some((k) => low === k || low.includes(k))) : null;
@@ -441,7 +488,16 @@ async function searchSafeZonePlace(ev) {
     hit = LAYK_LOCAL_PLACES.find((p) => p.keys.some((k) => low === k || low.includes(k) || expanded.toLowerCase().includes(k)));
   }
   if (!hit) {
-    if (st) st.textContent = "Place not found in India (try adding city)";
+    try {
+      const resG = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`);
+      const rowsG = await resG.json();
+      if (rowsG && rowsG.length) {
+        hit = { lat: Number(rowsG[0].lat), lon: Number(rowsG[0].lon), name: rowsG[0].display_name, zoom: 19 };
+      }
+    } catch {}
+  }
+  if (!hit) {
+    if (st) st.textContent = "Location not found (try adding city or country)";
     return;
   }
   if (state.searchMarker) {
@@ -453,11 +509,12 @@ async function searchSafeZonePlace(ev) {
   state.searchMarker = L.marker([hit.lat, hit.lon]).addTo(state.mapInstance)
     .bindPopup(
       `<strong>${esc(hit.name)}</strong><div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;">` +
-      `<button class="btn btn-primary btn-sm" onclick="zoomSafeZoneStreet(${hit.lat},${hit.lon},21)">House Max (z21)</button>` +
-      `<button class="btn btn-sm" onclick="zoomSafeZoneStreet(${hit.lat},${hit.lon},19)">Street (z19)</button>` +
-      `<a class="btn btn-sm" href="${sv}" target="_blank" rel="noopener" style="text-decoration:none;">Street View 360</a></div>`
+      `<button class="btn btn-primary btn-sm" onclick="openLaykStreetView(${hit.lat},${hit.lon},'${esc(hit.name.split(',')[0].replace(/'/g, ''))}')">Real Street View 360</button>` +
+      `<button class="btn btn-sm" onclick="zoomSafeZoneStreet(${hit.lat},${hit.lon},21)">House Max (z21)</button>` +
+      `<a class="btn btn-sm" href="${sv}" target="_blank" rel="noopener" style="text-decoration:none;">Open Full 360</a></div>`
     ).openPopup();
-  if (st) st.textContent = `Zoomed (z${hit.zoom || 19})`;
+  openLaykStreetView(hit.lat, hit.lon, hit.name.split(",")[0]);
+  if (st) st.textContent = `Zoomed (z${hit.zoom || 19}) + Real Street View`;
 }
 
 function initSafeZonesMap(elId, zones) {
@@ -511,6 +568,11 @@ function initSafeZonesMap(elId, zones) {
   if (pts.length > 1) map.fitBounds(L.latLngBounds(pts).pad(0.28), { maxZoom: 16 });
   state.mapInstance = map;
   map.on("zoomend", updateSafeZoneZoomBadge);
+  map.on("click", (e) => {
+    if (document.getElementById("layk-sv-iframe")) {
+      openLaykStreetView(e.latlng.lat, e.latlng.lng, "Clicked Street");
+    }
+  });
   updateSafeZoneZoomBadge();
   setTimeout(() => {
     if (state.mapInstance === map) {
@@ -645,6 +707,7 @@ async function renderParent() {
         ${safeZoneMapToolbarHtml()}
         <div id="zones-map" class="map-box"></div>
       </div>
+      ${laykStreetViewCardHtml(zones[0] ? zones[0].lat : 28.5721, zones[0] ? zones[0].lon : 77.3622, zones[0] ? zones[0].label : "Home Safe Zone")}
       <div class="grid-2">
         <div class="card" style="margin-bottom:0;">
           <div class="card-title"><span>Configured Geofences</span></div>
