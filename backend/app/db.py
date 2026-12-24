@@ -258,6 +258,18 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     entry_hash TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS parent_need_feedback (
+    id TEXT PRIMARY KEY,
+    family_id TEXT NOT NULL,
+    child_id TEXT NOT NULL,
+    confirmed_need TEXT NOT NULL,
+    was_helpful INTEGER NOT NULL DEFAULT 1,
+    note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (family_id) REFERENCES families(id) ON DELETE CASCADE,
+    FOREIGN KEY (child_id) REFERENCES children(id) ON DELETE CASCADE
+);
 """
 
 
