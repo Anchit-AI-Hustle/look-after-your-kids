@@ -36,7 +36,7 @@ export default function App() {
 
   const [childrenCount, setChildrenCount] = useState<number>(0);
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
-  const [babyChildId, setBabyChildId] = useState<string>("child-baby-01");
+  const [babyChildId, setBabyChildId] = useState<string>("ch_baby_01");
   const [babyEventType, setBabyEventType] = useState<"feeding" | "diaper" | "nap_start" | "cry_alert">("feeding");
   const [babyNote, setBabyNote] = useState<string>("Fed 120ml, settled calmly.");
   const [babyNudge, setBabyNudge] = useState<string>("");
@@ -45,7 +45,7 @@ export default function App() {
   const [sgCategory, setSgCategory] = useState<"bullying" | "cyberbullying" | "unsafe_link" | "threat">("bullying");
   const [sgDesc, setSgDesc] = useState<string>("");
 
-  const [pickupChildId, setPickupChildId] = useState<string>("child-school-01");
+  const [pickupChildId, setPickupChildId] = useState<string>("ch_kid_01");
   const [pickupPin, setPickupPin] = useState<string>("");
   const [pickupResult, setPickupResult] = useState<string>("");
 
@@ -83,8 +83,12 @@ export default function App() {
       const data = await res.json();
       if (res.ok && data.access_token) {
         setToken(data.access_token);
+        setAuthMode("login");
         setStatus(`Signed in (+91 ${cleanPhone}) as ${data.user?.role || role}`);
         await refreshParent(data.access_token);
+      } else if (res.status === 404 || data.detail === "USER_NOT_FOUND") {
+        setAuthMode("signup");
+        setStatus(`No account found for +91 ${cleanPhone}. Enter your Full Name and tap Create Account to sign in right away.`);
       } else {
         setStatus(data.detail || "Sign-in failed.");
       }

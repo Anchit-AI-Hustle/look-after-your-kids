@@ -49,7 +49,7 @@ async function apiFetch(path, opts = {}) {
   if (state.token) headers["Authorization"] = `Bearer ${state.token}`;
   const res = await fetch(`${API_BASE}${path}`, Object.assign({}, opts, { headers }));
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.detail || `Request failed (${res.status})`);
+  if (!res.ok) { const err = new Error(data.detail || `Request failed (${res.status})`); err.status = res.status; throw err; }
   return data;
 }
 
@@ -71,9 +71,11 @@ function renderNav() {
 }
 
 state.authMode = "login";
+state.pendingSignup = null;
 
 function setAuthMode(mode) {
   state.authMode = mode;
+  if (mode === "login") state.pendingSignup = null;
   render();
 }
 
@@ -120,6 +122,7 @@ async function doPhoneAuth(ev) {
   const errEl = document.getElementById("l-err");
   errEl.textContent = "";
   const isSignup = state.authMode === "signup";
+  const pending = state.pendingSignup;
   const phone = normalizePhoneInput(document.getElementById("l-phone").value);
   const pin = String(document.getElementById("l-pin").value || "").trim();
   const fullNameEl = document.getElementById("l-name");
@@ -134,7 +137,7 @@ async function doPhoneAuth(ev) {
     errEl.textContent = "PIN must be exactly 4 digits.";
     return;
   }
-  if (isSignup) {
+  if (isSignup && !pending) {
     const pin2 = String((document.getElementById("l-pin2") || {}).value || "").trim();
     if (pin !== pin2) {
       errEl.textContent = "Both 4-digit PIN entries must match.";
@@ -151,12 +154,20 @@ async function doPhoneAuth(ev) {
     const data = await apiFetch(endpoint, { method: "POST", body: JSON.stringify(payload) });
     state.token = data.access_token;
     state.user = data.user;
+    state.pendingSignup = null;
+    state.authMode = "login";
     localStorage.setItem("layk_token", state.token);
     localStorage.setItem("layk_user", JSON.stringify(state.user));
     render();
     return;
   } catch (e) {
     const msg = String(e.message || "");
+    if (!isSignup && (e.status === 404 || msg === "USER_NOT_FOUND")) {
+      state.pendingSignup = { phone, pin };
+      state.authMode = "signup";
+      render();
+      return;
+    }
     const isNetworkErr = e instanceof TypeError || msg.toLowerCase().includes("failed to fetch") || msg.toLowerCase().includes("network");
     if (!isNetworkErr) {
       errEl.textContent = msg;
@@ -165,7 +176,19 @@ async function doPhoneAuth(ev) {
     const store = getLocalPinStore();
     const key = `${role}:${phone}`;
     const pinHash = await hashLocalPin(key, pin);
-    if (isSignup) {
+    if (!isSignup) {
+      const rec = store[key];
+      if (!rec) {
+        state.pendingSignup = { phone, pin };
+        state.authMode = "signup";
+        render();
+        return;
+      }
+      if (rec.pin_hash !== pinHash) {
+        errEl.textContent = "Incorrect 4-digit PIN for this mobile number.";
+        return;
+      }
+    } else {
       if (store[key]) {
         errEl.textContent = "This mobile number already has a PIN for this portal. Switch to Sign In.";
         return;
@@ -181,12 +204,6 @@ async function doPhoneAuth(ev) {
         local_only: true,
       };
       saveLocalPinStore(store);
-    } else {
-      const rec = store[key];
-      if (!rec || rec.pin_hash !== pinHash) {
-        errEl.textContent = "Invalid mobile number or 4-digit PIN. New user? Tap 'New User? Set 4-Digit PIN'.";
-        return;
-      }
     }
     const rec = store[key];
     state.token = `local_pin_${key}`;
@@ -199,6 +216,8 @@ async function doPhoneAuth(ev) {
       school_id: rec.school_id,
       local_only: true,
     };
+    state.pendingSignup = null;
+    state.authMode = "login";
     localStorage.setItem("layk_token", state.token);
     localStorage.setItem("layk_user", JSON.stringify(state.user));
     render();
@@ -208,6 +227,7 @@ async function doPhoneAuth(ev) {
 function doLogout() {
   state.token = "";
   state.user = null;
+  state.pendingSignup = null;
   localStorage.removeItem("layk_token");
   localStorage.removeItem("layk_user");
   render();
@@ -237,14 +257,29 @@ async function renderParent() {
   }
 
   if (state.tab === "baby") {
-    const data = await apiFetch("/api/parent/baby/ch_baby_01");
+    const kidsRes = await apiFetch("/api/parent/children");
+    const kids = kidsRes.children || [];
+    const baby = kids.find((c) => c.mode === "baby_infant") || kids[0];
+    if (!baby) {
+      main.innerHTML = `
+        <h1 class="page-title">Baby &amp; Infant Nursery Hub (0-3 yrs)</h1>
+        <p class="page-sub">Local-edge Wi-Fi only (raw video/audio never uploaded). Non-medical routine guidance only.</p>
+        <div class="card">
+          <strong>Add your first baby / infant profile to begin</strong>
+          <p style="font-size:13px;color:#475569;margin:6px 0 12px;">Verifiable parental consent (DPDP Act 2023 Section 9) is required before storing any child profile.</p>
+          <button class="btn btn-primary" onclick="switchTab('children')">Add Child with DPDP Consent</button>
+        </div>
+      `;
+      return;
+    }
+    const data = await apiFetch(`/api/parent/baby/${encodeURIComponent(baby.id)}`);
     main.innerHTML = `
-      <h1 class="page-title">Baby &amp; Infant Nursery Hub (0-3 yrs)</h1>
+      <h1 class="page-title">Baby &amp; Infant Nursery Hub (${esc(baby.display_name)})</h1>
       <p class="page-sub">${esc(data.nursery_edge_status)} - ${esc(data.disclaimer)}</p>
       <div class="card"><strong>Routine Guidance:</strong><p style="margin:6px 0 0;">${esc(data.routine_nudge)}</p></div>
       <div class="card">
         <strong>Log Feeding / Diaper / Nap Event</strong>
-        <form class="form-grid" onsubmit="logBabyEvent(event)" style="margin-top:8px;">
+        <form class="form-grid" onsubmit="logBabyEvent(event, '${esc(baby.id)}')" style="margin-top:8px;">
           <select id="b-type"><option value="feeding">Feeding</option><option value="diaper">Diaper</option><option value="nap_start">Nap Start</option><option value="nap_end">Nap End</option><option value="cry_alert">Cry Alert (Test)</option></select>
           <input id="b-note" placeholder="Optional note" />
           <button class="btn btn-primary" type="submit">Save Routine Log</button>
@@ -301,20 +336,50 @@ async function renderParent() {
 
   if (state.tab === "children") {
     const data = await apiFetch("/api/parent/children");
-    main.innerHTML = `<h1 class="page-title">Children &amp; DPDP Act Consent Manager</h1><div class="card">${data.children.map((c) => `<div><strong>${esc(c.display_name)}</strong> (${esc(c.age_band)}) - DPDP Consent: <span class="badge badge-ok">${c.dpdp_verifiable_parental_consent ? 'Verified' : 'Missing'}</span></div>`).join("")}</div>`;
+    main.innerHTML = `
+      <h1 class="page-title">Children &amp; DPDP Act Consent Manager</h1>
+      <div class="card">${data.children.length ? data.children.map((c) => `<div><strong>${esc(c.display_name)}</strong> (${esc(c.age_band)}, ${esc(c.mode)}) - DPDP Consent: <span class="badge badge-ok">${c.dpdp_verifiable_parental_consent ? 'Verified' : 'Missing'}</span></div>`).join("") : "<p>No children added yet.</p>"}</div>
+      <div class="card">
+        <strong>Add Child / Baby Profile</strong>
+        <form class="form-grid" onsubmit="addChildProfile(event)" style="margin-top:8px;">
+          <input id="ch-name" placeholder="Child Display Name" required />
+          <select id="ch-age"><option value="infant_0_3">Infant (0-3 yrs)</option><option value="under_8">Under 8</option><option value="8_to_12">8 to 12</option><option value="13_to_17">13 to 17</option></select>
+          <select id="ch-mode"><option value="baby_infant">Baby / Infant Nursery Mode</option><option value="child_school">Child &amp; School Safety Mode</option></select>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;"><input id="ch-consent" type="checkbox" required /> I grant verifiable parental consent under DPDP Act 2023 Section 9.</label>
+          <button class="btn btn-primary" type="submit">Add Child Profile</button>
+        </form>
+      </div>
+    `;
     return;
   }
 
   const contacts = await apiFetch("/api/parent/contacts");
-  main.innerHTML = `<h1 class="page-title">Emergency Contacts &amp; DPDP Export</h1><div class="card">${contacts.contacts.map((c) => `<div>#${esc(c.priority)} <strong>${esc(c.name)}</strong> (${esc(c.relation)}): ${esc(c.phone)}</div>`).join("")}</div>`;
+  main.innerHTML = `
+    <h1 class="page-title">Emergency Contacts &amp; DPDP Export</h1>
+    <div class="card">${contacts.contacts.length ? contacts.contacts.map((c) => `<div>#${esc(c.priority)} <strong>${esc(c.name)}</strong> (${esc(c.relation)}): ${esc(c.phone)}</div>`).join("") : "<p>No emergency contacts yet.</p>"}</div>
+    <div class="card">
+      <strong>Add Emergency Contact</strong>
+      <form class="form-grid" onsubmit="addEmergencyContact(event)" style="margin-top:8px;">
+        <input id="ec-name" placeholder="Contact Name" required />
+        <input id="ec-rel" placeholder="Relation (e.g. Mother, Father, Guardian)" required />
+        <input id="ec-phone" placeholder="10-digit Mobile Number" required />
+        <button class="btn btn-primary" type="submit">Save Contact</button>
+      </form>
+    </div>
+    <div class="card">
+      <strong>DPDP Data Portability</strong>
+      <p style="font-size:13px;color:#475569;margin:6px 0 10px;">Download all family records stored in your isolated tenant as JSON.</p>
+      <button class="btn btn-sm" onclick="downloadDpdpExport()">Download Family Data (JSON)</button>
+    </div>
+  `;
 }
 
-async function logBabyEvent(ev) {
+async function logBabyEvent(ev, childId) {
   ev.preventDefault();
   await apiFetch("/api/parent/baby/logs", {
     method: "POST",
     body: JSON.stringify({
-      child_id: "ch_baby_01",
+      child_id: childId,
       event_type: document.getElementById("b-type").value,
       note: document.getElementById("b-note").value,
     }),
@@ -325,6 +390,43 @@ async function logBabyEvent(ev) {
 async function actAlert(id, action) {
   await apiFetch(`/api/parent/alerts/${id}/action`, { method: "POST", body: JSON.stringify({ action }) });
   render();
+}
+
+async function addChildProfile(ev) {
+  ev.preventDefault();
+  await apiFetch("/api/parent/children", {
+    method: "POST",
+    body: JSON.stringify({
+      display_name: document.getElementById("ch-name").value.trim(),
+      age_band: document.getElementById("ch-age").value,
+      mode: document.getElementById("ch-mode").value,
+      dpdp_verifiable_parental_consent: document.getElementById("ch-consent").checked,
+    }),
+  });
+  render();
+}
+
+async function addEmergencyContact(ev) {
+  ev.preventDefault();
+  await apiFetch("/api/parent/contacts", {
+    method: "POST",
+    body: JSON.stringify({
+      priority: 1,
+      name: document.getElementById("ec-name").value.trim(),
+      relation: document.getElementById("ec-rel").value.trim(),
+      phone: document.getElementById("ec-phone").value.trim(),
+    }),
+  });
+  render();
+}
+
+async function downloadDpdpExport() {
+  const data = await apiFetch("/api/parent/export");
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `dpdp-family-export-${state.user.family_id || "data"}.json`;
+  a.click();
 }
 
 async function renderChild() {
@@ -340,7 +442,7 @@ async function renderChild() {
     return;
   }
   if (state.tab === "report") {
-    main.innerHTML = `<h1 class="page-title">Need Help? Confidential Report</h1><div class="card"><form class="form-grid" onsubmit="submitChildReport(event)"><select id="cr-cat"><option value="bullying">Bullying</option><option value="cyberbullying">Cyberbullying</option><option value="unsafe_link">Unsafe Link</option><option value="other">Something uncomfortable</option></select><textarea id="cr-desc" rows="3" required placeholder="Tell a trusted adult what happened"></textarea><button class="btn btn-primary" type="submit">Send Privately</button></form><div id="cr-out" style="margin-top:8px;"></div></div>`;
+    main.innerHTML = `<h1 class="page-title">Need Help? Private Safety Report</h1><p class="page-sub">Private from classmates and kept locked, except when a trusted adult or safeguarding officer must step in to keep you safe.</p><div class="card"><form class="form-grid" onsubmit="submitChildReport(event)"><select id="cr-cat"><option value="bullying">Bullying</option><option value="cyberbullying">Cyberbullying</option><option value="unsafe_link">Unsafe Link</option><option value="other">Something uncomfortable</option></select><textarea id="cr-desc" rows="3" required placeholder="Tell a trusted adult what happened"></textarea><button class="btn btn-primary" type="submit">Send Privately</button></form><div id="cr-out" style="margin-top:8px;"></div></div>`;
     return;
   }
   if (state.tab === "mood") {
@@ -411,32 +513,37 @@ async function render() {
   const main = document.getElementById("main-content");
   if (needsAuth()) {
     const isSignup = state.authMode === "signup";
+    const pending = state.pendingSignup;
+    const prePhone = pending ? pending.phone : "";
+    const prePin = pending ? pending.pin : "";
     main.innerHTML = `
-      <h1 class="page-title">${isSignup ? "Create Account & Set 4-Digit PIN" : "Sign In"} (${esc(state.portal)} portal)</h1>
+      <h1 class="page-title">${pending ? "Complete Quick Sign-Up" : isSignup ? "Create Account & Set 4-Digit PIN" : "Sign In"} (${esc(state.portal)} portal)</h1>
       <div class="card">
         <div style="display:flex;gap:8px;margin-bottom:14px;">
           <button type="button" class="btn btn-sm ${!isSignup ? "btn-primary" : ""}" onclick="setAuthMode('login')">Sign In</button>
           <button type="button" class="btn btn-sm ${isSignup ? "btn-primary" : ""}" onclick="setAuthMode('signup')">New User? Set 4-Digit PIN</button>
         </div>
+        ${pending ? `<div style="background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;padding:10px 12px;border-radius:8px;font-size:13px;margin-bottom:12px;">No account found for <strong>+91 ${esc(prePhone)}</strong>. We kept your mobile number and 4-digit PIN ready - just enter your name below to sign up and sign in right away.</div>` : ""}
         <form class="form-grid" onsubmit="doPhoneAuth(event)">
-          ${isSignup ? `<div><label>Full Name</label><input id="l-name" type="text" placeholder="Your name" required /></div>` : ""}
           <div>
             <label>Mobile Number (10 digits)</label>
-            <input id="l-phone" type="tel" inputmode="numeric" maxlength="14" placeholder="9876543210" required />
+            <input id="l-phone" type="tel" inputmode="numeric" maxlength="14" value="${esc(prePhone)}" placeholder="9876543210" ${pending ? "readonly" : ""} required />
           </div>
           <div>
-            <label>${isSignup ? "Set 4-Digit PIN" : "4-Digit PIN"}</label>
-            <input id="l-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="4 digits (e.g. 1234)" required />
+            <label>${isSignup ? "4-Digit PIN" : "4-Digit PIN"}</label>
+            <input id="l-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" value="${esc(prePin)}" placeholder="4 digits (e.g. 1234)" ${pending ? "readonly" : ""} required />
           </div>
-          ${isSignup ? `
+          ${isSignup ? `<div><label>Full Name</label><input id="l-name" type="text" placeholder="Enter your full name" autofocus required /></div>` : ""}
+          ${isSignup && !pending ? `
           <div>
             <label>Confirm 4-Digit PIN</label>
             <input id="l-pin2" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="Re-enter 4-digit PIN" required />
           </div>` : ""}
-          <button class="btn btn-primary" type="submit">${isSignup ? "Create Account & Set PIN" : "Sign In with Mobile + PIN"}</button>
+          <button class="btn btn-primary" type="submit">${pending ? "Complete Quick Sign-Up & Sign In" : isSignup ? "Create Account & Set PIN" : "Sign In with Mobile + PIN"}</button>
+          ${pending ? `<button type="button" class="btn btn-sm" onclick="setAuthMode('login')">Use a Different Number</button>` : ""}
           <div id="l-err" style="color:#dc2626;font-size:13px;"></div>
         </form>
-        <p style="font-size:12px;color:#64748b;margin-top:10px;">Simple mobile number + user-set 4-digit PIN sign-in. No OTP required for now.</p>
+        <p style="font-size:12px;color:#64748b;margin-top:10px;">Simple mobile number + user-set 4-digit PIN. If your number is new, we automatically carry your details into quick sign-up.</p>
       </div>
     `;
     return;

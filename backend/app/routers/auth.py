@@ -1,7 +1,9 @@
 """Authentication routes for Look After Your Kids."""
 
 import re
+import time
 import uuid
+from typing import Dict, List
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
@@ -10,6 +12,30 @@ from ..db import append_audit, get_connection, utc_now
 from ..schemas import LoginRequest, PhonePinLoginRequest, PhonePinSignupRequest
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+
+# Simple in-memory brute-force protection for 4-digit PIN attempts (5 failures -> 60s cooldown)
+_FAILED_PIN_ATTEMPTS: Dict[str, List[float]] = {}
+_PIN_MAX_ATTEMPTS = 5
+_PIN_WINDOW_SEC = 60.0
+
+
+def _check_pin_rate_limit(phone: str) -> None:
+    now = time.time()
+    recent = [t for t in _FAILED_PIN_ATTEMPTS.get(phone, []) if now - t < _PIN_WINDOW_SEC]
+    _FAILED_PIN_ATTEMPTS[phone] = recent
+    if len(recent) >= _PIN_MAX_ATTEMPTS:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many incorrect PIN attempts. Please wait 60 seconds and try again.",
+        )
+
+
+def _record_pin_failure(phone: str) -> None:
+    _FAILED_PIN_ATTEMPTS.setdefault(phone, []).append(time.time())
+
+
+def _clear_pin_failures(phone: str) -> None:
+    _FAILED_PIN_ATTEMPTS.pop(phone, None)
 
 
 def _normalize_phone(raw: str) -> str:
@@ -98,12 +124,17 @@ def phone_signup(body: PhonePinSignupRequest):
 @router.post("/phone-login")
 def phone_login(body: PhonePinLoginRequest):
     phone = _normalize_phone(body.phone)
+    _check_pin_rate_limit(phone)
     synth_email = f"phone_{phone}@phone.local"
     conn = get_connection()
     try:
         row = conn.execute("SELECT * FROM users WHERE lower(email) = lower(?)", (synth_email,)).fetchone()
-        if not row or not verify_password(body.pin, row["password_hash"]):
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid mobile number or 4-digit PIN")
+        if not row:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="USER_NOT_FOUND")
+        if not verify_password(body.pin, row["password_hash"]):
+            _record_pin_failure(phone)
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect 4-digit PIN for this mobile number.")
+        _clear_pin_failures(phone)
         token = create_access_token(
             user_id=row["id"],
             email=row["email"],

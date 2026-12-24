@@ -99,6 +99,24 @@ class TestLookAfterYourKids(unittest.TestCase):
         alerts = self.client.get("/api/parent/alerts", headers={"Authorization": f"Bearer {par_tok}"}).json()
         self.assertTrue(len(alerts["child_sos_alerts"]) >= 1)
 
+    def test_phone_pin_not_found_then_signup_and_login(self):
+        nf = self.client.post("/api/auth/phone-login", json={"phone": "9811122233", "pin": "4321"})
+        self.assertEqual(nf.status_code, 404)
+        self.assertEqual(nf.json()["detail"], "USER_NOT_FOUND")
+
+        su = self.client.post(
+            "/api/auth/phone-signup",
+            json={"phone": "+91-9811122233", "pin": "4321", "full_name": "Meera Parent", "role": "parent"},
+        )
+        self.assertEqual(su.status_code, 201, su.text)
+        self.assertTrue(su.json()["user"]["family_id"].startswith("fam_"))
+
+        ok = self.client.post("/api/auth/phone-login", json={"phone": "9811122233", "pin": "4321"})
+        self.assertEqual(ok.status_code, 200)
+
+        bad = self.client.post("/api/auth/phone-login", json={"phone": "9811122233", "pin": "9999"})
+        self.assertEqual(bad.status_code, 401)
+
 
 if __name__ == "__main__":
     unittest.main()
