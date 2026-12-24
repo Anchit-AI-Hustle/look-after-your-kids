@@ -356,17 +356,129 @@ function nurseryWaveformSvg(closed) {
   `;
 }
 
-function zoomSafeZoneStreet(lat, lon) {
+const LAYK_INDIA_SHORTHAND = [
+  [/\bgk\s*-?\s*2\b|\bgk\s*ii\b/gi, "Greater Kailash Part 2, New Delhi"],
+  [/\bgk\s*-?\s*1\b|\bgk\s*i\b/gi, "Greater Kailash Part 1, New Delhi"],
+  [/\bcr\s*park\b/gi, "Chittaranjan Park, New Delhi"],
+  [/\bcp\b/gi, "Connaught Place, New Delhi"],
+  [/\bbkc\b/gi, "Bandra Kurla Complex, Mumbai"],
+  [/\bhsr\b/gi, "HSR Layout, Bengaluru"],
+  [/\bsec(?:tor)?\.?\s*(\d+[a-z]?)\b/gi, "Sector $1"],
+];
+
+const LAYK_LOCAL_PLACES = [
+  { keys: ["gk2", "gk-2", "gk 2", "greater kailash 2", "greater kailash part 2"], name: "Greater Kailash Part 2 (GK2), New Delhi, India", lat: 28.5343, lon: 77.2435, zoom: 18 },
+  { keys: ["gk1", "gk-1", "gk 1", "greater kailash 1", "greater kailash part 1"], name: "Greater Kailash Part 1 (GK1), New Delhi, India", lat: 28.5504, lon: 77.2345, zoom: 18 },
+  { keys: ["sector 50 noida", "sec 50 noida", "noida sector 50"], name: "Sector 50, Noida, Uttar Pradesh, India", lat: 28.5721, lon: 77.3622, zoom: 19 },
+  { keys: ["sector 18 noida", "sec 18 noida", "noida sector 18"], name: "Sector 18, Noida, Uttar Pradesh, India", lat: 28.5708, lon: 77.3261, zoom: 19 },
+  { keys: ["lotus valley"], name: "Lotus Valley School Campus, Noida, India", lat: 28.5458, lon: 77.3812, zoom: 18 },
+  { keys: ["connaught place", "cp new delhi"], name: "Connaught Place, New Delhi, India", lat: 28.6315, lon: 77.2167, zoom: 18 },
+];
+
+function expandLaykIndiaQuery(raw) {
+  let q = String(raw || "").trim().replace(/\s+/g, " ");
+  LAYK_INDIA_SHORTHAND.forEach(([re, rep]) => { q = q.replace(re, rep); });
+  return q.replace(/(New Delhi)(?:,\s*New Delhi)+/gi, "New Delhi").trim();
+}
+
+function updateSafeZoneZoomBadge() {
+  const b = document.getElementById("layk-zoom-badge");
+  if (!b || !state.mapInstance) return;
+  b.textContent = `Zoom ${Math.round(state.mapInstance.getZoom() * 10) / 10} / 22`;
+}
+
+function setSafeZoneZoom(z) {
   if (!state.mapInstance) return;
-  state.mapInstance.flyTo([Number(lat), Number(lon)], 19, { duration: 1.0 });
+  const target = Math.max(2, Math.min(22, Number(z)));
+  if (target <= 5) state.mapInstance.flyTo([22.5937, 78.9629], target, { duration: 0.9 });
+  else state.mapInstance.setZoom(target);
+}
+
+function zoomSafeZoneStreet(lat, lon, zoomLevel) {
+  if (!state.mapInstance) return;
+  state.mapInstance.flyTo([Number(lat), Number(lon)], Number(zoomLevel || 19), { duration: 0.95 });
+}
+
+function safeZoneMapToolbarHtml() {
+  return `
+    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+      <form onsubmit="searchSafeZonePlace(event)" style="display:flex;align-items:center;gap:6px;">
+        <input id="layk-map-search-q" type="text" placeholder="Search home, school, street (e.g. GK2 New Delhi, Sec 50 Noida)" style="width:270px;padding:6px 9px;font-size:12px;" />
+        <button type="submit" class="btn btn-primary btn-sm">Zoom Street</button>
+      </form>
+      <span id="layk-map-search-status" style="font-size:11.5px;color:var(--primary);"></span>
+      <button type="button" class="btn btn-sm" onclick="setSafeZoneZoom(5)">India</button>
+      <button type="button" class="btn btn-sm" onclick="setSafeZoneZoom(13)">City</button>
+      <button type="button" class="btn btn-sm" onclick="setSafeZoneZoom(19)">Street z19</button>
+      <button type="button" class="btn btn-sm" onclick="setSafeZoneZoom(21)">House z21</button>
+      <span id="layk-zoom-badge" class="badge badge-info" style="font-size:11px;">Zoom 15 / 22</span>
+    </div>
+  `;
+}
+
+async function searchSafeZonePlace(ev) {
+  if (ev) ev.preventDefault();
+  const inp = document.getElementById("layk-map-search-q");
+  const st = document.getElementById("layk-map-search-status");
+  if (!inp || !state.mapInstance) return;
+  const q = inp.value.trim();
+  if (!q) return;
+  if (st) st.textContent = "Searching India...";
+  const expanded = expandLaykIndiaQuery(q);
+  const low = q.toLowerCase();
+  let hit = (q.length <= 14) ? LAYK_LOCAL_PLACES.find((p) => p.keys.some((k) => low === k || low.includes(k))) : null;
+  if (!hit) {
+    try {
+      const qEnc = encodeURIComponent(expanded) + "&countrycodes=in";
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${qEnc}`);
+      const rows = await res.json();
+      if (rows && rows.length) {
+        hit = { lat: Number(rows[0].lat), lon: Number(rows[0].lon), name: rows[0].display_name, zoom: 19 };
+      }
+    } catch {}
+  }
+  if (!hit) {
+    hit = LAYK_LOCAL_PLACES.find((p) => p.keys.some((k) => low === k || low.includes(k) || expanded.toLowerCase().includes(k)));
+  }
+  if (!hit) {
+    if (st) st.textContent = "Place not found in India (try adding city)";
+    return;
+  }
+  if (state.searchMarker) {
+    state.mapInstance.removeLayer(state.searchMarker);
+    state.searchMarker = null;
+  }
+  state.mapInstance.flyTo([hit.lat, hit.lon], hit.zoom || 19, { duration: 1.0 });
+  const sv = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${hit.lat},${hit.lon}`;
+  state.searchMarker = L.marker([hit.lat, hit.lon]).addTo(state.mapInstance)
+    .bindPopup(
+      `<strong>${esc(hit.name)}</strong><div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;">` +
+      `<button class="btn btn-primary btn-sm" onclick="zoomSafeZoneStreet(${hit.lat},${hit.lon},21)">House Max (z21)</button>` +
+      `<button class="btn btn-sm" onclick="zoomSafeZoneStreet(${hit.lat},${hit.lon},19)">Street (z19)</button>` +
+      `<a class="btn btn-sm" href="${sv}" target="_blank" rel="noopener" style="text-decoration:none;">Street View 360</a></div>`
+    ).openPopup();
+  if (st) st.textContent = `Zoomed (z${hit.zoom || 19})`;
 }
 
 function initSafeZonesMap(elId, zones) {
   const el = document.getElementById(elId);
   if (!el || typeof L === "undefined") return;
   destroyMap();
+  state.searchMarker = null;
   const center = zones.length ? [zones[0].lat, zones[0].lon] : [28.5721, 77.3622];
-  const map = L.map(elId, { minZoom: 2, maxZoom: 22, worldCopyJump: true, zoomSnap: 0.5 }).setView(center, 15);
+  const map = L.map(elId, {
+    minZoom: 2,
+    maxZoom: 22,
+    worldCopyJump: true,
+    zoomSnap: 0.5,
+    zoomDelta: 1,
+    scrollWheelZoom: true,
+    doubleClickZoom: true,
+    boxZoom: true,
+    touchZoom: true,
+    wheelPxPerZoomLevel: 85,
+  }).setView(center, 15);
+  L.control.scale({ imperial: false }).addTo(map);
   const osmHousesShops = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxNativeZoom: 19,
     maxZoom: 22,
@@ -398,6 +510,14 @@ function initSafeZonesMap(elId, zones) {
   });
   if (pts.length > 1) map.fitBounds(L.latLngBounds(pts).pad(0.28), { maxZoom: 16 });
   state.mapInstance = map;
+  map.on("zoomend", updateSafeZoneZoomBadge);
+  updateSafeZoneZoomBadge();
+  setTimeout(() => {
+    if (state.mapInstance === map) {
+      map.invalidateSize();
+      updateSafeZoneZoomBadge();
+    }
+  }, 150);
 }
 
 async function renderParent() {
@@ -522,6 +642,7 @@ async function renderParent() {
       ${localBannerHtml()}
       <div class="card">
         <div class="card-title"><span>Transparent Safe Zones Map</span><span class="badge badge-ok">Visible to Child - Zero Covert Tracking</span></div>
+        ${safeZoneMapToolbarHtml()}
         <div id="zones-map" class="map-box"></div>
       </div>
       <div class="grid-2">

@@ -1,5 +1,5 @@
-const CACHE_NAME = "layk-v4";
-const CORE_ASSETS = ["/", "/index.html", "/styles.css?v=4", "/app.js?v=4", "/manifest.json"];
+const CACHE_NAME = "layk-v5";
+const CORE_ASSETS = ["/", "/index.html", "/styles.css?v=5", "/app.js?v=5", "/manifest.json"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(CORE_ASSETS)));
