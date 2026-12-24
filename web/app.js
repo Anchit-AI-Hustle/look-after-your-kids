@@ -361,12 +361,21 @@ function initSafeZonesMap(elId, zones) {
   if (!el || typeof L === "undefined") return;
   destroyMap();
   const center = zones.length ? [zones[0].lat, zones[0].lon] : [28.5721, 77.3622];
-  const map = L.map(elId, { minZoom: 3, maxZoom: 19 }).setView(center, 13);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" }).addTo(map);
+  const map = L.map(elId, { minZoom: 2, maxZoom: 22, worldCopyJump: true, zoomSnap: 0.5 }).setView(center, 13);
+  const osm = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxNativeZoom: 18, maxZoom: 22, attribution: "&copy; OpenStreetMap contributors" });
+  const sat = L.layerGroup([
+    L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxNativeZoom: 16, maxZoom: 22, attribution: "Tiles &copy; Esri" }),
+    L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", { maxNativeZoom: 15, maxZoom: 22 }),
+  ]);
+  osm.addTo(map);
+  L.control.layers({ "Street Map (OSM)": osm, "Satellite Hybrid (HD)": sat }, null, { position: "topright" }).addTo(map);
+  const pts = [];
   zones.forEach((z) => {
+    pts.push([z.lat, z.lon]);
     L.circle([z.lat, z.lon], { color: "#16a34a", fillColor: "#22c55e", fillOpacity: 0.22, radius: Number(z.radius_meters || 200) }).addTo(map).bindPopup(`<strong>${esc(z.label)}</strong><br/>Safe Zone Radius: ${esc(z.radius_meters)}m`);
     L.marker([z.lat, z.lon]).addTo(map).bindPopup(`<strong>${esc(z.label)}</strong>`);
   });
+  if (pts.length > 1) map.fitBounds(L.latLngBounds(pts).pad(0.28), { maxZoom: 15 });
   state.mapInstance = map;
 }
 
