@@ -69,20 +69,43 @@ def phone_signup(body: PhonePinSignupRequest):
         family_id = None
         school_id = None
         linked_child_id = None
+        now = utc_now()
         if body.role == "parent":
             family_id = f"fam_{uuid.uuid4().hex[:8]}"
+            conn.execute(
+                "INSERT INTO families (id, name, created_at) VALUES (?, ?, ?)",
+                (family_id, f"{full_name} Family", now),
+            )
         elif body.role == "child":
-            family_id = "fam_demo_01"
-            linked_child_id = "ch_kid_01"
-        elif body.role == "school_admin":
-            school_id = "sch_demo_01"
+            fam_row = conn.execute("SELECT id FROM families ORDER BY created_at ASC LIMIT 1").fetchone()
+            if fam_row:
+                family_id = fam_row["id"]
+            else:
+                family_id = f"fam_{uuid.uuid4().hex[:8]}"
+                conn.execute(
+                    "INSERT INTO families (id, name, created_at) VALUES (?, ?, ?)",
+                    (family_id, f"{full_name} Family", now),
+                )
+            child_row = conn.execute("SELECT id, school_id FROM children WHERE family_id = ? LIMIT 1", (family_id,)).fetchone()
+            linked_child_id = child_row["id"] if child_row else None
+            school_id = child_row["school_id"] if child_row else None
+        elif body.role in ("school_admin", "safeguarding_officer", "transport_operator"):
+            sch_row = conn.execute("SELECT id FROM schools ORDER BY created_at ASC LIMIT 1").fetchone()
+            if sch_row:
+                school_id = sch_row["id"]
+            else:
+                school_id = f"sch_{uuid.uuid4().hex[:8]}"
+                conn.execute(
+                    "INSERT INTO schools (id, name, city, bus_gps_adapter_status, created_at) VALUES (?, ?, ?, 'awaiting_authorized_credentials', ?)",
+                    (school_id, f"{full_name} School", "Noida", now),
+                )
 
         conn.execute(
             """
             INSERT INTO users (id, email, full_name, password_hash, role, family_id, school_id, linked_child_id, created_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (uid, synth_email, full_name, hash_password(body.pin), body.role, family_id, school_id, linked_child_id, utc_now()),
+            (uid, synth_email, full_name, hash_password(body.pin), body.role, family_id, school_id, linked_child_id, now),
         )
         append_audit(
             conn,
