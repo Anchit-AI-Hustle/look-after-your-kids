@@ -233,6 +233,18 @@ CREATE TABLE IF NOT EXISTS school_buses (
     FOREIGN KEY (school_id) REFERENCES schools(id)
 );
 
+CREATE TABLE IF NOT EXISTS home_room_cameras (
+    id TEXT PRIMARY KEY,
+    family_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    monitored_zones TEXT NOT NULL,
+    status_text TEXT NOT NULL DEFAULT 'Edge Active - Clear',
+    shutter_closed INTEGER NOT NULL DEFAULT 0,
+    local_edge_only INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (family_id) REFERENCES families(id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS audit_logs (
     id TEXT PRIMARY KEY,
     actor_id TEXT NOT NULL,
@@ -377,6 +389,19 @@ def init_db() -> None:
                     "INSERT INTO school_buses (id, school_id, route_name, vehicle_reg, driver_name, attendant_name, gps_adapter_status, status, updated_at) VALUES ('bus_04', 'sch_green', 'Route 4 - Noida Sec 50 to School', 'UP-16-DEMO-0404', 'Verified Driver Placeholder', 'Verified Attendant Placeholder', 'awaiting_authorized_credentials', 'standby', ?)",
                     (now,),
                 )
+
+            if conn.execute("SELECT COUNT(*) AS c FROM home_room_cameras").fetchone()["c"] == 0:
+                rooms = [
+                    ("rm_nursery", "fam_alpha", "Baby Nursery (Crib & Acoustic Edge)", "Crib Boundary + Cry-Band Audio + Room Temp", "ROI Clear - Calm Sleep"),
+                    ("rm_living", "fam_alpha", "Living Room & Balcony Door", "Balcony Latch + Sharp Corner Proximity", "Balcony Door Closed - Safe"),
+                    ("rm_stairs", "fam_alpha", "Staircase & Hallway Gate", "Upper Stair Gate + Unsupervised Approach", "Stair Gate Latched - Clear"),
+                    ("rm_play", "fam_alpha", "Playroom & Study Zone", "Play Area Motion + Loud Impact Audio", "Normal Play Activity"),
+                ]
+                for rid, fid, rname, rzones, rstat in rooms:
+                    conn.execute(
+                        "INSERT INTO home_room_cameras (id, family_id, name, monitored_zones, status_text, shutter_closed, local_edge_only, created_at) VALUES (?, ?, ?, ?, ?, 0, 1, ?)",
+                        (rid, fid, rname, rzones, rstat, now),
+                    )
 
             conn.commit()
         finally:

@@ -117,6 +117,41 @@ class TestLookAfterYourKids(unittest.TestCase):
         bad = self.client.post("/api/auth/phone-login", json={"phone": "9811122233", "pin": "9999"})
         self.assertEqual(bad.status_code, 401)
 
+    def test_smart_room_cameras_and_cross_family_isolation(self):
+        par_tok = self._login("parent@layk.local", "LaykParent#2026!")
+        headers = {"Authorization": f"Bearer {par_tok}"}
+        listed = self.client.get("/api/parent/rooms", headers=headers)
+        self.assertEqual(listed.status_code, 200)
+        self.assertGreaterEqual(len(listed.json()["rooms"]), 4)
+
+        created = self.client.post(
+            "/api/parent/rooms",
+            headers=headers,
+            json={"name": "Kitchen Doorway", "monitored_zones": "Stove boundary + doorway"},
+        )
+        self.assertEqual(created.status_code, 201)
+        rid = created.json()["id"]
+
+        shutter = self.client.put(f"/api/parent/rooms/{rid}/shutter", headers=headers, json={"shutter_closed": True})
+        self.assertEqual(shutter.status_code, 200)
+        self.assertTrue(shutter.json()["shutter_closed"])
+
+        cue = self.client.post(
+            f"/api/parent/rooms/{rid}/hazard-cue",
+            headers=headers,
+            json={"detail": "Toddler approached kitchen doorway boundary"},
+        )
+        self.assertEqual(cue.status_code, 201)
+        self.assertEqual(cue.json()["alert_class"], "ai_sensor_risk")
+
+        beta_tok = self._login("parent-beta@layk.local", "LaykBeta#2026!")
+        forbidden = self.client.put(
+            f"/api/parent/rooms/{rid}/shutter",
+            headers={"Authorization": f"Bearer {beta_tok}"},
+            json={"shutter_closed": False},
+        )
+        self.assertEqual(forbidden.status_code, 403)
+
 
 if __name__ == "__main__":
     unittest.main()

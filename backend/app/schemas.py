@@ -95,3 +95,18 @@ class EmergencyContactCreateRequest(BaseModel):
 class AttendanceRecordRequest(BaseModel):
     child_id: str
     event_type: str = Field(pattern="^(check_in|check_out)$")
+
+
+class RoomCameraCreateRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    monitored_zones: str = Field(default="Motion + Acoustic Local-Edge Check", max_length=240)
+
+
+class RoomShutterUpdateRequest(BaseModel):
+    shutter_closed: bool
+
+
+class RoomHazardCueRequest(BaseModel):
+    detail: str = Field(min_length=3, max_length=400)
+    child_id: Optional[str] = None
+

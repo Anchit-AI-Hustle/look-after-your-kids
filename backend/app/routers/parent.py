@@ -16,6 +16,9 @@ from ..schemas import (
     EmergencyContactCreateRequest,
     LocationPingRequest,
     PickupCreateRequest,
+    RoomCameraCreateRequest,
+    RoomHazardCueRequest,
+    RoomShutterUpdateRequest,
     SafeZoneCreateRequest,
     SafeguardingSubmitRequest,
 )
@@ -417,6 +420,80 @@ def audit_history(user: Dict = Depends(parent_only)):
         conn.close()
 
 
+@router.get("/rooms")
+def list_room_cameras(user: Dict = Depends(parent_only)):
+    conn = get_connection()
+    try:
+        rows = [dict(r) for r in conn.execute("SELECT * FROM home_room_cameras WHERE family_id = ? ORDER BY created_at", (user["family_id"],)).fetchall()]
+        return {"rooms": rows, "processing_mode": "local_edge_only_0kb_cloud_upload"}
+    finally:
+        conn.close()
+
+
+@router.post("/rooms", status_code=201)
+def add_room_camera(body: RoomCameraCreateRequest, user: Dict = Depends(parent_only)):
+    conn = get_connection()
+    try:
+        rid = f"rm_{uuid.uuid4().hex[:8]}"
+        now = utc_now()
+        conn.execute(
+            "INSERT INTO home_room_cameras (id, family_id, name, monitored_zones, status_text, shutter_closed, local_edge_only, created_at) VALUES (?, ?, ?, ?, 'Edge Active - Clear', 0, 1, ?)",
+            (rid, user["family_id"], body.name.strip(), body.monitored_zones.strip(), now),
+        )
+        append_audit(conn, user["sub"], user["role"], "add_room_camera", rid, {"name": body.name}, family_id=user["family_id"])
+        conn.commit()
+        return {"id": rid, "name": body.name.strip(), "local_edge_only": True}
+    finally:
+        conn.close()
+
+
+@router.put("/rooms/{room_id}/shutter")
+def update_room_shutter(room_id: str, body: RoomShutterUpdateRequest, user: Dict = Depends(parent_only)):
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT * FROM home_room_cameras WHERE id = ?", (room_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Room camera not found")
+        if row["family_id"] != user["family_id"]:
+            raise HTTPException(status_code=403, detail="Cross-family room camera access forbidden")
+        conn.execute("UPDATE home_room_cameras SET shutter_closed = ? WHERE id = ?", (1 if body.shutter_closed else 0, room_id))
+        append_audit(conn, user["sub"], user["role"], "toggle_room_shutter", room_id, {"shutter_closed": body.shutter_closed}, family_id=user["family_id"])
+        conn.commit()
+        return {"id": room_id, "shutter_closed": body.shutter_closed}
+    finally:
+        conn.close()
+
+
+@router.post("/rooms/{room_id}/hazard-cue", status_code=201)
+def emit_room_hazard_cue(room_id: str, body: RoomHazardCueRequest, user: Dict = Depends(parent_only)):
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT * FROM home_room_cameras WHERE id = ?", (room_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Room camera not found")
+        if row["family_id"] != user["family_id"]:
+            raise HTTPException(status_code=403, detail="Cross-family room camera access forbidden")
+        child_id = body.child_id
+        if not child_id:
+            ch = conn.execute("SELECT id FROM children WHERE family_id = ? ORDER BY created_at LIMIT 1", (user["family_id"],)).fetchone()
+            if not ch:
+                raise HTTPException(status_code=400, detail="Create a child profile first")
+            child_id = ch["id"]
+        else:
+            _verify_child_in_family(conn, child_id, user["family_id"])
+        aid = f"alt_{uuid.uuid4().hex[:8]}"
+        now = utc_now()
+        conn.execute(
+            "INSERT INTO alerts (id, family_id, child_id, alert_class, priority, title, detail, status, created_at, updated_at) VALUES (?, ?, ?, 'ai_sensor_risk', 'amber', ?, ?, 'open', ?, ?)",
+            (aid, user["family_id"], child_id, f"Room Edge Cue: {row['name']}", body.detail, now, now),
+        )
+        append_audit(conn, user["sub"], user["role"], "room_edge_hazard_cue", aid, {"room_id": room_id}, family_id=user["family_id"])
+        conn.commit()
+        return {"alert_id": aid, "alert_class": "ai_sensor_risk", "priority": "amber"}
+    finally:
+        conn.close()
+
+
 @router.get("/export")
 def dpdp_export(user: Dict = Depends(parent_only)):
     fid = user["family_id"]
@@ -425,6 +502,7 @@ def dpdp_export(user: Dict = Depends(parent_only)):
         return {
             "family_id": fid,
             "children": [dict(r) for r in conn.execute("SELECT * FROM children WHERE family_id = ?", (fid,)).fetchall()],
+            "room_cameras": [dict(r) for r in conn.execute("SELECT * FROM home_room_cameras WHERE family_id = ?", (fid,)).fetchall()],
             "alerts": [dict(r) for r in conn.execute("SELECT * FROM alerts WHERE family_id = ?", (fid,)).fetchall()],
             "safe_zones": [dict(r) for r in conn.execute("SELECT * FROM safe_zones WHERE family_id = ?", (fid,)).fetchall()],
             "contacts": [dict(r) for r in conn.execute("SELECT * FROM emergency_contacts WHERE family_id = ?", (fid,)).fetchall()],
