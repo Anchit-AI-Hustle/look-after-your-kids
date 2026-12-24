@@ -3,29 +3,34 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Look After Your Kids - Family, Infant &amp; School Safety</title>
-  <meta name="theme-color" content="#1e3a5f" />
+  <title>Look After Your Kids - Family, Baby, Child &amp; School Safety</title>
+  <meta name="theme-color" content="#0f294a" />
   <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <link rel="stylesheet" href="styles.css" />
 </head>
-<body>
+<body class="portal-parent">
   <header class="topbar">
     <div class="brand">
-      <div class="brand-dot"></div>
+      <div class="brand-emblem">LYK</div>
       <div>
         <div class="brand-title">Look After Your Kids</div>
-        <div class="brand-sub">Family, Baby/Infant &amp; School Safety Platform</div>
+        <div class="brand-sub" id="brand-sub">Family, Baby/Infant &amp; School Safety Ecosystem</div>
       </div>
     </div>
-    <div class="mode-switch">
-      <button id="btn-parent" class="mode-btn active" onclick="switchPortal('parent')">Parent</button>
-      <button id="btn-child" class="mode-btn" onclick="switchPortal('child')">Child Safe Space</button>
-      <button id="btn-school" class="mode-btn" onclick="switchPortal('school')">School Portal</button>
+    <div class="topbar-right">
+      <span id="conn-pill" class="conn-pill">Checking API...</span>
+      <div class="mode-switch">
+        <button id="btn-parent" class="mode-btn active" onclick="switchPortal('parent')">Parent</button>
+        <button id="btn-baby" class="mode-btn" onclick="switchPortal('baby')">Baby Hub</button>
+        <button id="btn-child" class="mode-btn" onclick="switchPortal('child')">Child Safe Space</button>
+        <button id="btn-school" class="mode-btn" onclick="switchPortal('school')">School Portal</button>
+      </div>
     </div>
   </header>
 
   <div class="notice-bar">
-    Hard-isolated from public CCTV apps. Baby nursery processing runs <strong>local-edge only</strong> (raw video/audio never uploaded). External school bus GPS: <strong>awaiting_authorized_credentials</strong>.
+    Hard-isolated from public CCTV apps. Baby nursery runs <strong>local-edge Wi-Fi only</strong> (0 cloud video/audio upload). Bus GPS (AIS-140): <strong>awaiting_authorized_credentials</strong>. Childline: <a href="tel:1098" style="color:inherit;font-weight:800;">1098</a>.
   </div>
 
   <div class="layout">
@@ -36,6 +41,8 @@
   </div>
 
   <nav id="mobile-nav" class="mobile-nav"></nav>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script src="app.js"></script>
 </body>
 </html>
