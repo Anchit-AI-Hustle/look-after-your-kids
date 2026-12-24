@@ -26,11 +26,13 @@ type AlertItem = {
 export default function App() {
   const [mode, setMode] = useState<Mode>("parent");
   const [apiBase, setApiBase] = useState<string>(DEFAULT_API_BASE);
-  const [email, setEmail] = useState<string>("parent1@family.demo");
-  const [password, setPassword] = useState<string>("ParentPass123!");
+  const [authMode, setAuthMode] = useState<"login" | "signup">("login");
+  const [fullName, setFullName] = useState<string>("");
+  const [phone, setPhone] = useState<string>("");
+  const [pin, setPin] = useState<string>("");
   const [token, setToken] = useState<string>("");
   const [loading, setLoading] = useState<boolean>(false);
-  const [status, setStatus] = useState<string>("Sign in to connect to your isolated family or school tenant.");
+  const [status, setStatus] = useState<string>("Sign in with your 10-digit mobile number and 4-digit PIN.");
 
   const [childrenCount, setChildrenCount] = useState<number>(0);
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
@@ -55,21 +57,36 @@ export default function App() {
     [token]
   );
 
-  const login = async () => {
+  const submitPhoneAuth = async () => {
+    const cleanPhone = phone.replace(/\D+/g, "").slice(-10);
+    if (cleanPhone.length !== 10) {
+      setStatus("Enter a valid 10-digit mobile number.");
+      return;
+    }
+    if (!/^\d{4}$/.test(pin.trim())) {
+      setStatus("PIN must be exactly 4 digits.");
+      return;
+    }
     setLoading(true);
     try {
-      const res = await fetch(`${apiBase}/api/auth/login`, {
+      const role = mode === "child" ? "child" : mode === "school" ? "school_admin" : "parent";
+      const endpoint = authMode === "signup" ? "/api/auth/phone-signup" : "/api/auth/phone-login";
+      const payload =
+        authMode === "signup"
+          ? { phone: cleanPhone, pin: pin.trim(), full_name: fullName.trim() || `User ${cleanPhone.slice(-4)}`, role }
+          : { phone: cleanPhone, pin: pin.trim() };
+      const res = await fetch(`${apiBase}${endpoint}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), password }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
       if (res.ok && data.access_token) {
         setToken(data.access_token);
-        setStatus(`Authenticated as ${data.user?.role || email}`);
+        setStatus(`Signed in (+91 ${cleanPhone}) as ${data.user?.role || role}`);
         await refreshParent(data.access_token);
       } else {
-        setStatus(data.detail || "Login failed.");
+        setStatus(data.detail || "Sign-in failed.");
       }
     } catch {
       setStatus("Offline mode: emergency dial 1098 (Childline) / 112 available.");
@@ -220,14 +237,41 @@ export default function App() {
         {loading && <ActivityIndicator size="small" color="#1e3a5f" style={{ marginBottom: 10 }} />}
 
         <View style={[styles.card, { marginBottom: 12 }]}>
-          <Text style={styles.cardTitle}>Account Connection (DPDP Isolated Tenant)</Text>
-          <TextInput style={styles.input} value={apiBase} onChangeText={setApiBase} autoCapitalize="none" placeholder="API URL" />
+          <Text style={styles.cardTitle}>Mobile Number &amp; 4-Digit PIN (DPDP Isolated Tenant)</Text>
           <View style={styles.row}>
-            <TextInput style={[styles.input, { flex: 1 }]} value={email} onChangeText={setEmail} autoCapitalize="none" placeholder="Email" />
-            <TextInput style={[styles.input, { flex: 1 }]} value={password} onChangeText={setPassword} secureTextEntry placeholder="Password" />
+            <TouchableOpacity style={[styles.chip, authMode === "login" && styles.chipActive]} onPress={() => setAuthMode("login")}>
+              <Text style={[styles.chipText, authMode === "login" && styles.chipTextActive]}>Sign In</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.chip, authMode === "signup" && styles.chipActive]} onPress={() => setAuthMode("signup")}>
+              <Text style={[styles.chipText, authMode === "signup" && styles.chipTextActive]}>New User? Set 4-Digit PIN</Text>
+            </TouchableOpacity>
           </View>
-          <TouchableOpacity style={styles.primaryBtn} onPress={login}>
-            <Text style={styles.primaryBtnText}>{token ? "Re-Authenticate / Refresh" : "Sign In"}</Text>
+          {authMode === "signup" && (
+            <TextInput style={[styles.input, { marginBottom: 6 }]} value={fullName} onChangeText={setFullName} placeholder="Full Name" />
+          )}
+          <View style={styles.row}>
+            <TextInput
+              style={[styles.input, { flex: 1 }]}
+              value={phone}
+              onChangeText={setPhone}
+              keyboardType="phone-pad"
+              maxLength={14}
+              placeholder="10-digit Mobile"
+            />
+            <TextInput
+              style={[styles.input, { flex: 1 }]}
+              value={pin}
+              onChangeText={setPin}
+              keyboardType="number-pad"
+              maxLength={4}
+              secureTextEntry
+              placeholder="4-Digit PIN"
+            />
+          </View>
+          <TouchableOpacity style={styles.primaryBtn} onPress={submitPhoneAuth}>
+            <Text style={styles.primaryBtnText}>
+              {authMode === "signup" ? "Create Account & Set PIN" : token ? "Re-Authenticate / Refresh" : "Sign In with Mobile + PIN"}
+            </Text>
           </TouchableOpacity>
         </View>
 

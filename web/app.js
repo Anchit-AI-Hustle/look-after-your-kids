@@ -70,10 +70,41 @@ function renderNav() {
   document.getElementById("mobile-nav").innerHTML = list.slice(0, 5).map((t) => `<button class="${state.tab === t.id ? "active" : ""}" onclick="switchTab('${t.id}')">${esc(t.label.split(" ")[0])}</button>`).join("");
 }
 
-function defaultCredsForPortal(p) {
-  if (p === "child") return ["child@layk.local", "LaykChild#2026!"];
-  if (p === "school") return ["school@layk.local", "LaykSchool#2026!"];
-  return ["parent@layk.local", "LaykParent#2026!"];
+state.authMode = "login";
+
+function setAuthMode(mode) {
+  state.authMode = mode;
+  render();
+}
+
+function roleForPortal(p) {
+  if (p === "child") return "child";
+  if (p === "school") return "school_admin";
+  return "parent";
+}
+
+function normalizePhoneInput(raw) {
+  let digits = String(raw || "").replace(/\D+/g, "");
+  if (digits.length === 12 && digits.startsWith("91")) digits = digits.slice(2);
+  else if (digits.length === 11 && digits.startsWith("0")) digits = digits.slice(1);
+  return digits;
+}
+
+async function hashLocalPin(phone, pin) {
+  if (window.crypto && window.crypto.subtle) {
+    const buf = new TextEncoder().encode(`layk_pin_v1:${phone}:${pin}`);
+    const digest = await window.crypto.subtle.digest("SHA-256", buf);
+    return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  return `pin_${phone}_${pin}`;
+}
+
+function getLocalPinStore() {
+  try { return JSON.parse(localStorage.getItem("layk_local_pin_users") || "{}"); } catch { return {}; }
+}
+
+function saveLocalPinStore(store) {
+  localStorage.setItem("layk_local_pin_users", JSON.stringify(store));
 }
 
 function needsAuth() {
@@ -84,23 +115,93 @@ function needsAuth() {
   return false;
 }
 
-async function doLogin(ev) {
+async function doPhoneAuth(ev) {
   ev.preventDefault();
+  const errEl = document.getElementById("l-err");
+  errEl.textContent = "";
+  const isSignup = state.authMode === "signup";
+  const phone = normalizePhoneInput(document.getElementById("l-phone").value);
+  const pin = String(document.getElementById("l-pin").value || "").trim();
+  const fullNameEl = document.getElementById("l-name");
+  const fullName = fullNameEl ? fullNameEl.value.trim() : "";
+  const role = roleForPortal(state.portal);
+
+  if (phone.length !== 10) {
+    errEl.textContent = "Please enter a valid 10-digit mobile number.";
+    return;
+  }
+  if (!/^\d{4}$/.test(pin)) {
+    errEl.textContent = "PIN must be exactly 4 digits.";
+    return;
+  }
+  if (isSignup) {
+    const pin2 = String((document.getElementById("l-pin2") || {}).value || "").trim();
+    if (pin !== pin2) {
+      errEl.textContent = "Both 4-digit PIN entries must match.";
+      return;
+    }
+  }
+
+  const endpoint = isSignup ? "/api/auth/phone-signup" : "/api/auth/phone-login";
+  const payload = isSignup
+    ? { phone, pin, full_name: fullName || `User ${phone.slice(-4)}`, role }
+    : { phone, pin };
+
   try {
-    const data = await apiFetch("/api/auth/login", {
-      method: "POST",
-      body: JSON.stringify({
-        email: document.getElementById("l-email").value,
-        password: document.getElementById("l-pass").value,
-      }),
-    });
+    const data = await apiFetch(endpoint, { method: "POST", body: JSON.stringify(payload) });
     state.token = data.access_token;
     state.user = data.user;
     localStorage.setItem("layk_token", state.token);
     localStorage.setItem("layk_user", JSON.stringify(state.user));
     render();
+    return;
   } catch (e) {
-    document.getElementById("l-err").textContent = e.message;
+    const msg = String(e.message || "");
+    const isNetworkErr = e instanceof TypeError || msg.toLowerCase().includes("failed to fetch") || msg.toLowerCase().includes("network");
+    if (!isNetworkErr) {
+      errEl.textContent = msg;
+      return;
+    }
+    const store = getLocalPinStore();
+    const key = `${role}:${phone}`;
+    const pinHash = await hashLocalPin(key, pin);
+    if (isSignup) {
+      if (store[key]) {
+        errEl.textContent = "This mobile number already has a PIN for this portal. Switch to Sign In.";
+        return;
+      }
+      store[key] = {
+        id: `local_${role}_${phone}`,
+        phone,
+        full_name: fullName || `User ${phone.slice(-4)}`,
+        role,
+        family_id: role === "parent" || role === "child" ? `fam_${phone.slice(-6)}` : null,
+        school_id: role === "school_admin" ? "sch_demo_01" : null,
+        pin_hash: pinHash,
+        local_only: true,
+      };
+      saveLocalPinStore(store);
+    } else {
+      const rec = store[key];
+      if (!rec || rec.pin_hash !== pinHash) {
+        errEl.textContent = "Invalid mobile number or 4-digit PIN. New user? Tap 'New User? Set 4-Digit PIN'.";
+        return;
+      }
+    }
+    const rec = store[key];
+    state.token = `local_pin_${key}`;
+    state.user = {
+      id: rec.id,
+      phone: rec.phone,
+      full_name: rec.full_name,
+      role: rec.role,
+      family_id: rec.family_id,
+      school_id: rec.school_id,
+      local_only: true,
+    };
+    localStorage.setItem("layk_token", state.token);
+    localStorage.setItem("layk_user", JSON.stringify(state.user));
+    render();
   }
 }
 
@@ -309,20 +410,59 @@ async function render() {
   renderNav();
   const main = document.getElementById("main-content");
   if (needsAuth()) {
-    const [em, pw] = defaultCredsForPortal(state.portal);
+    const isSignup = state.authMode === "signup";
     main.innerHTML = `
-      <h1 class="page-title">Sign In (${esc(state.portal)} portal)</h1>
+      <h1 class="page-title">${isSignup ? "Create Account & Set 4-Digit PIN" : "Sign In"} (${esc(state.portal)} portal)</h1>
       <div class="card">
-        <form class="form-grid" onsubmit="doLogin(event)">
-          <div><label>Email</label><input id="l-email" value="${esc(em)}" required /></div>
-          <div><label>Password</label><input id="l-pass" type="password" value="${esc(pw)}" required /></div>
-          <button class="btn btn-primary" type="submit">Sign In</button>
+        <div style="display:flex;gap:8px;margin-bottom:14px;">
+          <button type="button" class="btn btn-sm ${!isSignup ? "btn-primary" : ""}" onclick="setAuthMode('login')">Sign In</button>
+          <button type="button" class="btn btn-sm ${isSignup ? "btn-primary" : ""}" onclick="setAuthMode('signup')">New User? Set 4-Digit PIN</button>
+        </div>
+        <form class="form-grid" onsubmit="doPhoneAuth(event)">
+          ${isSignup ? `<div><label>Full Name</label><input id="l-name" type="text" placeholder="Your name" required /></div>` : ""}
+          <div>
+            <label>Mobile Number (10 digits)</label>
+            <input id="l-phone" type="tel" inputmode="numeric" maxlength="14" placeholder="9876543210" required />
+          </div>
+          <div>
+            <label>${isSignup ? "Set 4-Digit PIN" : "4-Digit PIN"}</label>
+            <input id="l-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="4 digits (e.g. 1234)" required />
+          </div>
+          ${isSignup ? `
+          <div>
+            <label>Confirm 4-Digit PIN</label>
+            <input id="l-pin2" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="Re-enter 4-digit PIN" required />
+          </div>` : ""}
+          <button class="btn btn-primary" type="submit">${isSignup ? "Create Account & Set PIN" : "Sign In with Mobile + PIN"}</button>
           <div id="l-err" style="color:#dc2626;font-size:13px;"></div>
         </form>
+        <p style="font-size:12px;color:#64748b;margin-top:10px;">Simple mobile number + user-set 4-digit PIN sign-in. No OTP required for now.</p>
       </div>
     `;
     return;
   }
+
+  if (state.user && state.user.local_only) {
+    main.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+        <div>
+          <h1 class="page-title">${esc(state.portal.toUpperCase())} Portal (Local PIN Session)</h1>
+          <p class="page-sub">Signed in as ${esc(state.user.full_name)} (+91 ${esc(state.user.phone)})${state.user.family_id ? ` | Tenant: ${esc(state.user.family_id)}` : ""}</p>
+        </div>
+        <button class="btn btn-sm" onclick="doLogout()">Sign Out</button>
+      </div>
+      <div class="card">
+        <strong>Signed in with your 4-digit PIN</strong>
+        <p style="margin:8px 0 0;color:#475569;font-size:13.5px;">Your mobile number and 4-digit PIN are verified locally on this device. Once the FastAPI backend is live, this portal will sync live family records, baby logs, safe zones, and gate PINs automatically.</p>
+      </div>
+      <div class="card">
+        <strong>Emergency Helplines (Always Available)</strong>
+        <p style="margin:8px 0 0;font-size:13.5px;">Childline India: <strong>1098</strong> | National Emergency: <strong>112</strong> | Police: <strong>100</strong></p>
+      </div>
+    `;
+    return;
+  }
+
   try {
     if (state.portal === "parent") await renderParent();
     else if (state.portal === "child") await renderChild();

@@ -9,6 +9,18 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class PhonePinSignupRequest(BaseModel):
+    phone: str = Field(min_length=10, max_length=20)
+    pin: str = Field(pattern=r"^\d{4}$")
+    full_name: str = Field(default="Family Member", min_length=1, max_length=120)
+    role: str = Field(default="parent", pattern="^(parent|child|school_admin)$")
+
+
+class PhonePinLoginRequest(BaseModel):
+    phone: str = Field(min_length=10, max_length=20)
+    pin: str = Field(pattern=r"^\d{4}$")
+
+
 class ChildCreateRequest(BaseModel):
     display_name: str = Field(min_length=1, max_length=100)
     age_band: str = Field(pattern="^(infant_0_3|under_8|8_to_12|13_to_17)$")
