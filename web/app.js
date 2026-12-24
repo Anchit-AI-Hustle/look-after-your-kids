@@ -18,33 +18,33 @@ const state = {
 
 const TABS = {
   parent: [
-    { id: "overview", label: "Family Overview" },
+    { id: "overview", label: "Family Hub" },
     { id: "children", label: "Children & DPDP" },
     { id: "zones", label: "Safe Zones Map" },
-    { id: "transport", label: "School Transport" },
-    { id: "pickups", label: "Authorized Pickups" },
+    { id: "pickups", label: "Pickup PIN Passes" },
     { id: "alerts", label: "SOS vs AI Alerts" },
+    { id: "transport", label: "School Bus" },
     { id: "safeguarding", label: "Safeguarding" },
-    { id: "wellbeing", label: "Wellbeing" },
+    { id: "wellbeing", label: "Mood Timeline" },
     { id: "contacts", label: "Contacts & Export" },
   ],
   baby: [
-    { id: "nursery", label: "Nursery Camera & Quick Log" },
+    { id: "nursery", label: "Local-Edge Nursery Monitor" },
     { id: "timeline", label: "Feeding / Diaper / Nap Log" },
-    { id: "profiles", label: "Baby Profile & Consent" },
+    { id: "profiles", label: "Infant Profile & Consent" },
   ],
   child: [
     { id: "home", label: "My Safe Home" },
-    { id: "report", label: "Need Help Report" },
     { id: "mood", label: "Mood Check-In" },
     { id: "quests", label: "Safety Quests" },
+    { id: "report", label: "Need Help Report" },
   ],
   school: [
-    { id: "overview", label: "School Overview" },
-    { id: "students", label: "Students & Attendance" },
-    { id: "gate", label: "Pickup Gate PIN" },
+    { id: "overview", label: "School Dashboard" },
+    { id: "students", label: "Attendance Roster" },
+    { id: "gate", label: "Gate Pickup Verifier" },
     { id: "transport", label: "Bus Fleet" },
-    { id: "safeguarding", label: "Safeguarding Queue" },
+    { id: "safeguarding", label: "Safeguarding" },
     { id: "audit", label: "Audit Trail" },
   ],
 };
@@ -60,17 +60,17 @@ function defaultDemoState() {
       { id: "bl_02", child_id: "ch_baby_01", event_type: "nap_start", note: "Settled on back in clear crib", logged_at: "08:05 AM" },
     ],
     safe_zones: [
-      { id: "sz_01", label: "Home (Sector 50, Noida)", lat: 28.5721, lon: 77.3622, radius_meters: 250 },
-      { id: "sz_02", label: "Lotus Valley School Campus", lat: 28.5458, lon: 77.3812, radius_meters: 300 },
-      { id: "sz_03", label: "Grandparents House", lat: 28.5892, lon: 77.3490, radius_meters: 200 },
+      { id: "sz_01", child_id: "ch_kid_01", label: "Home (Sector 50, Noida)", lat: 28.5721, lon: 77.3622, radius_meters: 250 },
+      { id: "sz_02", child_id: "ch_kid_01", label: "Lotus Valley School Campus", lat: 28.5458, lon: 77.3812, radius_meters: 300 },
+      { id: "sz_03", child_id: "ch_kid_01", label: "Grandparents House", lat: 28.5892, lon: 77.3490, radius_meters: 200 },
     ],
     buses: [
       { id: "bus_01", route_name: "Route 14 - Sector 50 Express", vehicle_reg: "UP-16-BT-4821", gps_adapter_status: "awaiting_authorized_credentials (AIS-140 NavIC+4G)" },
       { id: "bus_02", route_name: "Route 07 - Expressway Link", vehicle_reg: "UP-16-BT-2190", gps_adapter_status: "awaiting_authorized_credentials (AIS-140 NavIC+4G)" },
     ],
     pickups: [
-      { id: "pk_01", person_name: "Meera Sharma", relation: "Mother", verification_pin: "482910" },
-      { id: "pk_02", person_name: "Rajesh Sharma", relation: "Grandfather", verification_pin: "739104" },
+      { id: "pk_01", child_id: "ch_kid_01", person_name: "Meera Sharma", relation: "Mother", verification_pin: "482910" },
+      { id: "pk_02", child_id: "ch_kid_01", person_name: "Rajesh Sharma", relation: "Grandfather", verification_pin: "739104" },
     ],
     pickup_events: [
       { id: "pe_01", result: "APPROVED", matched_person: "Meera Sharma", child_id: "ch_kid_01", created_at: "Yesterday 02:15 PM" },
@@ -80,7 +80,7 @@ function defaultDemoState() {
       { id: "ai_01", title: "Nursery Sound Spike (Local-Edge Test)", detail: "Sustained cry-band audio detected locally for 22s. Visual check suggested.", status: "open" },
     ],
     safeguarding: [
-      { id: "sg_01", category: "bus_stop_safety", description: "Requesting school marshal presence near Gate 2 crossing during dispersal.", status: "in_review" },
+      { id: "sg_01", category: "other", description: "Requesting school marshal presence near Gate 2 crossing during dispersal.", status: "in_review" },
     ],
     moods: [
       { id: "md_01", mood_tag: "happy", note: "Enjoyed science lab today", created_at: "Yesterday 04:10 PM" },
@@ -125,7 +125,7 @@ function updateConnPill(isLive) {
   const pill = document.getElementById("conn-pill");
   if (!pill) return;
   if (isLive) {
-    pill.textContent = "Live API Connected";
+    pill.textContent = "Live FastAPI Connected";
     pill.className = "conn-pill live";
   } else {
     pill.textContent = "Local Interactive Preview (Demo Data)";
@@ -135,7 +135,7 @@ function updateConnPill(isLive) {
 
 async function checkApiHealth() {
   try {
-    const res = await fetch(`${API_BASE}/api/health`, { method: "GET" });
+    const res = await fetch(`${API_BASE}/health`, { method: "GET" });
     updateConnPill(res.ok);
   } catch {
     updateConnPill(false);
@@ -148,7 +148,7 @@ function isLocalMode() {
 
 function localBannerHtml() {
   if (!isLocalMode()) return "";
-  return `<div class="card" style="border-color:var(--amber);background:var(--amber-soft);padding:12px 16px;font-size:13px;"><strong>Local Interactive Mode (Backend Offline - Demo Data, Not Live Feeds):</strong> Every portal, safe-zone map, nursery log, SOS button, and gate PIN verifier works interactively in browser storage until the FastAPI backend is live.</div>`;
+  return `<div class="card" style="border-color:var(--amber);background:var(--amber-soft);padding:12px 16px;font-size:13px;"><strong>Local Interactive Preview (Backend Offline - Demo Data, Not Live Feeds):</strong> All 4 portals, Safe Zones map, Nursery monitor, Child SOS, and Gate PIN verifier work interactively in browser storage until the live FastAPI backend is reachable.</div>`;
 }
 
 async function apiFetch(path, opts = {}) {
@@ -166,10 +166,28 @@ async function apiFetch(path, opts = {}) {
 }
 
 function destroyMap() {
+  if (window.LAYKModules) window.LAYKModules.destroyAll();
   if (state.mapInstance) {
     state.mapInstance.remove();
     state.mapInstance = null;
   }
+}
+
+function enterDemoPortal() {
+  const role = roleForPortal(state.portal);
+  state.token = `local_demo_${role}`;
+  state.user = {
+    id: `demo_${role}`,
+    phone: "9811001122",
+    full_name: role === "child" ? "Ananya" : role === "school_admin" ? "Principal Nair (Preview)" : "Meera Sharma (Preview)",
+    role,
+    family_id: role === "school_admin" ? null : "fam_sharma_01",
+    school_id: role === "school_admin" ? "sch_lotus_01" : null,
+    local_only: true,
+  };
+  localStorage.setItem("layk_token", state.token);
+  localStorage.setItem("layk_user", JSON.stringify(state.user));
+  render();
 }
 
 function switchPortal(p) {
@@ -177,7 +195,7 @@ function switchPortal(p) {
   state.tab = TABS[p][0].id;
   document.body.className = `portal-${p}`;
   const subMap = {
-    parent: "Parent Family Safety, Safe Zones & DPDP Consent Portal",
+    parent: "Parent Family Safety, Safe Zones & DPDP Consent Hub",
     baby: "Baby & Infant Nursery Hub (0-3 yrs) - Local-Edge LAN Only",
     child: "Child Safe Space - Transparent Location, SOS & Quests",
     school: "School Safeguarding, Attendance & Gate Pickup PIN Portal",
@@ -191,22 +209,15 @@ function switchPortal(p) {
   render();
 }
 
-function switchTab(id) {
-  state.tab = id;
-  render();
-}
+function switchTab(id) { state.tab = id; render(); }
 
 function renderNav() {
   const list = TABS[state.portal] || TABS.parent;
-  document.getElementById("sidebar").innerHTML = list.map((t) => `<button class="nav-item ${state.tab === t.id ? "active" : ""}" onclick="switchTab('${t.id}')">${esc(t.label)}</button>`).join("");
+  document.getElementById("subnav").innerHTML = list.map((t) => `<button class="pill-btn ${state.tab === t.id ? "active" : ""}" onclick="switchTab('${t.id}')">${esc(t.label)}</button>`).join("");
   document.getElementById("mobile-nav").innerHTML = list.slice(0, 5).map((t) => `<button class="${state.tab === t.id ? "active" : ""}" onclick="switchTab('${t.id}')">${esc(t.label.split(" ")[0])}</button>`).join("");
 }
 
-function setAuthMode(mode) {
-  state.authMode = mode;
-  if (mode === "login") state.pendingSignup = null;
-  render();
-}
+function setAuthMode(mode) { state.authMode = mode; if (mode === "login") state.pendingSignup = null; render(); }
 
 function roleForPortal(p) {
   if (p === "child") return "child";
@@ -230,17 +241,8 @@ async function computeSha256Hex(text) {
   return `h_${Date.now().toString(16)}`;
 }
 
-async function hashLocalPin(key, pin) {
-  return computeSha256Hex(`layk_pin_v1:${key}:${pin}`);
-}
-
-function getLocalPinStore() {
-  try { return JSON.parse(localStorage.getItem("layk_local_pin_users") || "{}"); } catch { return {}; }
-}
-
-function saveLocalPinStore(store) {
-  localStorage.setItem("layk_local_pin_users", JSON.stringify(store));
-}
+function getLocalPinStore() { try { return JSON.parse(localStorage.getItem("layk_local_pin_users") || "{}"); } catch { return {}; } }
+function saveLocalPinStore(store) { localStorage.setItem("layk_local_pin_users", JSON.stringify(store)); }
 
 function needsAuth() {
   if (!state.token || !state.user) return true;
@@ -258,30 +260,18 @@ async function doPhoneAuth(ev) {
   const pending = state.pendingSignup;
   const phone = normalizePhoneInput(document.getElementById("l-phone").value);
   const pin = String(document.getElementById("l-pin").value || "").trim();
-  const fullNameEl = document.getElementById("l-name");
-  const fullName = fullNameEl ? fullNameEl.value.trim() : "";
+  const fullName = (document.getElementById("l-name") || {}).value?.trim() || "";
   const role = roleForPortal(state.portal);
 
-  if (phone.length !== 10) {
-    errEl.textContent = "Please enter a valid 10-digit mobile number.";
-    return;
-  }
-  if (!/^\d{4}$/.test(pin)) {
-    errEl.textContent = "PIN must be exactly 4 digits.";
-    return;
-  }
+  if (phone.length !== 10) { errEl.textContent = "Please enter a valid 10-digit mobile number."; return; }
+  if (!/^\d{4}$/.test(pin)) { errEl.textContent = "PIN must be exactly 4 digits."; return; }
   if (isSignup && !pending) {
     const pin2 = String((document.getElementById("l-pin2") || {}).value || "").trim();
-    if (pin !== pin2) {
-      errEl.textContent = "Both 4-digit PIN entries must match.";
-      return;
-    }
+    if (pin !== pin2) { errEl.textContent = "Both 4-digit PIN entries must match."; return; }
   }
 
   const endpoint = isSignup ? "/api/auth/phone-signup" : "/api/auth/phone-login";
-  const payload = isSignup
-    ? { phone, pin, full_name: fullName || `User ${phone.slice(-4)}`, role }
-    : { phone, pin };
+  const payload = isSignup ? { phone, pin, full_name: fullName || `User ${phone.slice(-4)}`, role } : { phone, pin };
 
   try {
     const data = await apiFetch(endpoint, { method: "POST", body: JSON.stringify(payload) });
@@ -302,54 +292,23 @@ async function doPhoneAuth(ev) {
       return;
     }
     const isNetworkErr = e instanceof TypeError || msg.toLowerCase().includes("failed to fetch") || msg.toLowerCase().includes("network");
-    if (!isNetworkErr) {
-      errEl.textContent = msg;
-      return;
-    }
+    if (!isNetworkErr) { errEl.textContent = msg; return; }
     updateConnPill(false);
     const store = getLocalPinStore();
     const key = `${role}:${phone}`;
-    const pinHash = await hashLocalPin(key, pin);
+    const pinHash = await computeSha256Hex(`layk_pin_v1:${key}:${pin}`);
     if (!isSignup) {
       const rec = store[key];
-      if (!rec) {
-        state.pendingSignup = { phone, pin };
-        state.authMode = "signup";
-        render();
-        return;
-      }
-      if (rec.pin_hash !== pinHash) {
-        errEl.textContent = "Incorrect 4-digit PIN for this mobile number.";
-        return;
-      }
+      if (!rec) { state.pendingSignup = { phone, pin }; state.authMode = "signup"; render(); return; }
+      if (rec.pin_hash !== pinHash) { errEl.textContent = "Incorrect 4-digit PIN for this mobile number."; return; }
     } else {
-      if (store[key]) {
-        errEl.textContent = "This mobile number already has a PIN for this portal. Switch to Sign In.";
-        return;
-      }
-      store[key] = {
-        id: `local_${role}_${phone}`,
-        phone,
-        full_name: fullName || `User ${phone.slice(-4)}`,
-        role,
-        family_id: role === "parent" || role === "child" ? `fam_${phone.slice(-6)}` : null,
-        school_id: role === "school_admin" ? "sch_lotus_01" : null,
-        pin_hash: pinHash,
-        local_only: true,
-      };
+      if (store[key]) { errEl.textContent = "This mobile number already has a PIN for this portal. Switch to Sign In."; return; }
+      store[key] = { id: `local_${role}_${phone}`, phone, full_name: fullName || `User ${phone.slice(-4)}`, role, family_id: role === "school_admin" ? null : `fam_${phone.slice(-6)}`, school_id: role === "school_admin" ? "sch_lotus_01" : null, pin_hash: pinHash, local_only: true };
       saveLocalPinStore(store);
     }
     const rec = store[key];
     state.token = `local_pin_${key}`;
-    state.user = {
-      id: rec.id,
-      phone: rec.phone,
-      full_name: rec.full_name,
-      role: rec.role,
-      family_id: rec.family_id,
-      school_id: rec.school_id,
-      local_only: true,
-    };
+    state.user = { id: rec.id, phone: rec.phone, full_name: rec.full_name, role: rec.role, family_id: rec.family_id, school_id: rec.school_id, local_only: true };
     state.pendingSignup = null;
     state.authMode = "login";
     localStorage.setItem("layk_token", state.token);
@@ -367,23 +326,37 @@ function doLogout() {
   render();
 }
 
-function initSafeZonesMap(zones) {
-  const el = document.getElementById("zones-map");
+function ringGaugeSvg(valText, pct, color, label) {
+  return `
+    <div class="gauge-box">
+      <svg width="92" height="92" viewBox="0 0 36 36">
+        <circle cx="18" cy="18" r="15" fill="none" stroke="rgba(124,58,237,0.16)" stroke-width="3.5"></circle>
+        <circle cx="18" cy="18" r="15" fill="none" stroke="${color}" stroke-width="3.5" stroke-dasharray="${pct} 100" stroke-linecap="round" transform="rotate(-90 18 18)"></circle>
+        <text x="18" y="20" text-anchor="middle" fill="#132238" font-size="6.8" font-weight="900">${esc(valText)}</text>
+      </svg>
+      <div style="font-size:12px;font-weight:800;color:var(--muted);margin-top:2px;">${esc(label)}</div>
+    </div>
+  `;
+}
+
+function nurseryWaveformSvg(closed) {
+  const heights = closed ? [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4] : [14, 24, 18, 32, 20, 12, 28, 36, 16, 22, 14, 26];
+  return `
+    <svg width="210" height="44" viewBox="0 0 210 44" style="display:block;margin:10px auto 0;">
+      ${heights.map((h, idx) => `<rect x="${idx * 17 + 4}" y="${42 - h}" width="9" height="${h}" rx="4" fill="${closed ? "#6d28d9" : "#c4b5fd"}"></rect>`).join("")}
+    </svg>
+  `;
+}
+
+function initSafeZonesMap(elId, zones) {
+  const el = document.getElementById(elId);
   if (!el || typeof L === "undefined") return;
   destroyMap();
   const center = zones.length ? [zones[0].lat, zones[0].lon] : [28.5721, 77.3622];
-  const map = L.map("zones-map", { minZoom: 3, maxZoom: 19 }).setView(center, 13);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 19,
-    attribution: "&copy; OpenStreetMap contributors",
-  }).addTo(map);
+  const map = L.map(elId, { minZoom: 3, maxZoom: 19 }).setView(center, 13);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" }).addTo(map);
   zones.forEach((z) => {
-    L.circle([z.lat, z.lon], {
-      color: "#16a34a",
-      fillColor: "#22c55e",
-      fillOpacity: 0.2,
-      radius: Number(z.radius_meters || 200),
-    }).addTo(map).bindPopup(`<strong>${esc(z.label)}</strong><br/>Safe Zone Radius: ${esc(z.radius_meters)}m`);
+    L.circle([z.lat, z.lon], { color: "#16a34a", fillColor: "#22c55e", fillOpacity: 0.22, radius: Number(z.radius_meters || 200) }).addTo(map).bindPopup(`<strong>${esc(z.label)}</strong><br/>Safe Zone Radius: ${esc(z.radius_meters)}m`);
     L.marker([z.lat, z.lon]).addTo(map).bindPopup(`<strong>${esc(z.label)}</strong>`);
   });
   state.mapInstance = map;
@@ -396,8 +369,13 @@ async function renderParent() {
 
   if (state.tab === "overview") {
     let ov = null;
+    let zones = demo.safe_zones;
     if (!useLocal) {
-      try { ov = await apiFetch("/api/parent/overview"); } catch { updateConnPill(false); }
+      try {
+        const [ovRes, zRes] = await Promise.all([apiFetch("/api/parent/overview"), apiFetch("/api/parent/safe-zones")]);
+        ov = ovRes;
+        if (zRes.safe_zones && zRes.safe_zones.length) zones = zRes.safe_zones;
+      } catch { updateConnPill(false); }
     }
     if (!ov) {
       ov = {
@@ -407,56 +385,67 @@ async function renderParent() {
       };
     }
     main.innerHTML = `
-      <div class="page-header">
+      <div class="hero-banner">
         <div>
-          <h1 class="page-title">Family Safety Overview</h1>
-          <p class="page-sub">Signed in as ${esc(state.user.full_name)} | Isolated Family Tenant: <code>${esc(state.user.family_id || "fam_local")}</code></p>
+          <h1 class="hero-title">Welcome back, ${esc(state.user.full_name)}</h1>
+          <p class="hero-sub">Isolated Family Tenant: ${esc(state.user.family_id || "fam_sharma_01")} | DPDP Act 2023 Section 9 Compliant</p>
         </div>
-        <button class="btn btn-sm" onclick="doLogout()">Sign Out</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn" style="background:#fff;color:var(--primary);" onclick="switchPortal('baby')">Open Baby Nursery</button>
+          <button class="btn" style="background:rgba(255,255,255,0.18);color:#fff;border-color:rgba(255,255,255,0.35);" onclick="doLogout()">Sign Out</button>
+        </div>
       </div>
       ${localBannerHtml()}
-      <div class="grid">
+      <div class="grid-cards">
         ${ov.children.map((c) => `
-          <div class="card" style="margin:0;">
-            <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
-              <div class="avatar">${esc((c.display_name || "C").slice(0, 2).toUpperCase())}</div>
+          <div class="child-card">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div class="child-avatar">${esc((c.display_name || "C").slice(0, 2).toUpperCase())}</div>
               <div>
-                <h3 style="margin:0;">${esc(c.display_name)}</h3>
-                <span class="badge ${c.mode === "baby_infant" ? "badge-info" : "badge-ok"}">${esc(c.mode)}</span>
+                <div style="font-size:16px;font-weight:900;">${esc(c.display_name)}</div>
+                <span class="badge ${c.mode === "baby_infant" ? "badge-info" : "badge-ok"}">${esc(c.mode === "baby_infant" ? "Baby / Infant (0-3)" : "School & Safe Zones")}</span>
               </div>
             </div>
-            <p style="margin:0 0 10px;color:var(--muted);font-size:13px;">${esc(c.current_status_text)}</p>
-            ${c.mode === "baby_infant" ? `<button class="btn btn-primary btn-sm" onclick="switchPortal('baby')">Open Baby Nursery Hub</button>` : `<button class="btn btn-sm" onclick="switchTab('zones')">View Safe Zones</button>`}
+            <div style="font-size:13px;color:var(--muted);">${esc(c.current_status_text)}</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span class="badge badge-ok">DPDP Consent Verified</span>
+              ${c.mode === "baby_infant" ? `<button class="btn btn-primary btn-sm" onclick="switchPortal('baby')">Nursery Hub</button>` : `<button class="btn btn-sm" onclick="switchTab('zones')">Safe Zones</button>`}
+            </div>
           </div>
         `).join("")}
       </div>
-      <div class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-        <div>
-          <strong>Active Alert Triage:</strong>
-          <span class="badge badge-red" style="margin-left:8px;">Child SOS: ${ov.sos_count}</span>
-          <span class="badge badge-amber" style="margin-left:6px;">AI / Sensor Risk: ${ov.ai_risk_count}</span>
+      <div class="grid-2">
+        <div class="card" style="margin-bottom:0;">
+          <div class="card-title"><span>Live Family Safe Zones</span><button class="btn btn-sm" onclick="switchTab('zones')">Manage Zones</button></div>
+          <div id="overview-zones-map" class="map-box" style="height:290px;"></div>
         </div>
-        <button class="btn btn-sm" onclick="switchTab('alerts')">Review Alerts</button>
+        <div class="card" style="margin-bottom:0;">
+          <div class="card-title"><span>Alert Triage &amp; School Handover</span><button class="btn btn-sm" onclick="switchTab('alerts')">View All</button></div>
+          <div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;">
+            <span class="badge badge-red" style="font-size:12px;padding:6px 12px;">Child SOS: ${ov.sos_count}</span>
+            <span class="badge badge-amber" style="font-size:12px;padding:6px 12px;">AI / Sensor Cues: ${ov.ai_risk_count}</span>
+          </div>
+          <p style="font-size:13px;color:var(--muted);margin-top:0;">Quick Guardian Gate PINs:</p>
+          ${demo.pickups.slice(0, 2).map((p) => `<div class="pickup-pass"><div><strong>${esc(p.person_name)}</strong><div style="font-size:12px;color:var(--muted);">${esc(p.relation)}</div></div><div class="pin-digits">${esc(p.verification_pin)}</div></div>`).join("")}
+        </div>
       </div>
     `;
+    initSafeZonesMap("overview-zones-map", zones);
     return;
   }
 
   if (state.tab === "children") {
     let kids = demo.children;
-    if (!useLocal) {
-      try { const d = await apiFetch("/api/parent/children"); kids = d.children || kids; } catch { updateConnPill(false); }
-    }
+    if (!useLocal) { try { const d = await apiFetch("/api/parent/children"); kids = d.children || kids; } catch { updateConnPill(false); } }
     main.innerHTML = `
-      <div class="page-header"><div><h1 class="page-title">Children &amp; DPDP Act 2023 Consent Manager</h1><p class="page-sub">Verifiable parental consent (DPDP Act Section 9) is mandatory before storing any child profile. Zero ad profiling.</p></div></div>
-      ${localBannerHtml()}
       <div class="card">
-        <table><thead><tr><th>Child</th><th>Age Band</th><th>Mode</th><th>DPDP Sec. 9 Consent</th></tr></thead><tbody>
+        <div class="card-title"><span>Children &amp; DPDP Act 2023 Section 9 Consent</span><span class="badge badge-ok">Zero Ad Profiling</span></div>
+        <table><thead><tr><th>Child</th><th>Age Band</th><th>Mode</th><th>DPDP Consent</th></tr></thead><tbody>
         ${kids.map((c) => `<tr><td><strong>${esc(c.display_name)}</strong></td><td>${esc(c.age_band)}</td><td><code>${esc(c.mode)}</code></td><td><span class="badge badge-ok">${c.dpdp_verifiable_parental_consent ? "Verified" : "Missing"}</span></td></tr>`).join("")}
         </tbody></table>
       </div>
       <div class="card">
-        <div class="card-title"><span>Add Child / Baby Profile</span></div>
+        <div class="card-title"><span>Add Child / Baby Profile (POST /api/parent/children)</span></div>
         <form class="form-grid" onsubmit="addChildProfile(event)">
           <div><label>Child Display Name</label><input id="ch-name" placeholder="e.g. Kabir" required /></div>
           <div><label>Age Band</label><select id="ch-age"><option value="infant_0_3">Infant (0-3 yrs)</option><option value="under_8">Under 8</option><option value="8_to_12">8 to 12</option><option value="13_to_17">13 to 17</option></select></div>
@@ -471,71 +460,72 @@ async function renderParent() {
 
   if (state.tab === "zones") {
     let zones = demo.safe_zones;
+    let kids = demo.children;
     if (!useLocal) {
-      try { const d = await apiFetch("/api/parent/safe-zones"); if (d.safe_zones && d.safe_zones.length) zones = d.safe_zones; } catch { updateConnPill(false); }
+      try {
+        const [zRes, kRes] = await Promise.all([apiFetch("/api/parent/safe-zones"), apiFetch("/api/parent/children")]);
+        if (zRes.safe_zones && zRes.safe_zones.length) zones = zRes.safe_zones;
+        if (kRes.children && kRes.children.length) kids = kRes.children;
+      } catch { updateConnPill(false); }
     }
     main.innerHTML = `
-      <div class="page-header"><div><h1 class="page-title">Transparent Safe Zones Map</h1><p class="page-sub">Children always see a visible sharing banner. Zero covert or stalkerware tracking.</p></div></div>
       ${localBannerHtml()}
-      <div class="card"><div id="zones-map" class="map-box"></div></div>
+      <div class="card">
+        <div class="card-title"><span>Transparent Safe Zones Map</span><span class="badge badge-ok">Visible to Child - Zero Covert Tracking</span></div>
+        <div id="zones-map" class="map-box"></div>
+      </div>
       <div class="grid-2">
         <div class="card" style="margin-bottom:0;">
-          <div class="card-title"><span>Active Safe Zones</span></div>
-          ${zones.map((z) => `<div style="padding:8px 0;border-bottom:1px solid var(--border);"><strong>${esc(z.label)}</strong> <span class="badge badge-ok">${esc(z.radius_meters)}m radius</span></div>`).join("")}
+          <div class="card-title"><span>Configured Geofences</span></div>
+          ${zones.map((z) => `<div style="padding:9px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;"><strong>${esc(z.label)}</strong><span class="badge badge-ok">${esc(z.radius_meters)}m</span></div>`).join("")}
         </div>
         <div class="card" style="margin-bottom:0;">
-          <div class="card-title"><span>Add Safe Zone Geofence</span></div>
+          <div class="card-title"><span>Add Safe Zone (POST /api/parent/safe-zones)</span></div>
           <form class="form-grid" onsubmit="addSafeZone(event)">
+            <div><label>Child</label><select id="sz-child">${kids.map((c) => `<option value="${esc(c.id)}">${esc(c.display_name)}</option>`).join("")}</select></div>
             <div><label>Zone Label</label><input id="sz-label" placeholder="e.g. Tuition Centre / Park" required /></div>
-            <div><label>Radius (meters, min 100m for iOS/Android accuracy)</label><input id="sz-rad" type="number" min="100" max="2000" value="200" required /></div>
+            <div><label>Radius (meters, min 100m)</label><input id="sz-rad" type="number" min="100" max="2000" value="200" required /></div>
             <button class="btn btn-primary" type="submit">Add Safe Zone to Map</button>
           </form>
         </div>
       </div>
     `;
-    initSafeZonesMap(zones);
-    return;
-  }
-
-  if (state.tab === "transport") {
-    let buses = demo.buses;
-    if (!useLocal) {
-      try { const d = await apiFetch("/api/parent/transport"); if (d.buses) buses = d.buses; } catch { updateConnPill(false); }
-    }
-    main.innerHTML = `
-      <div class="page-header"><div><h1 class="page-title">School Bus &amp; Transport Tracker</h1><p class="page-sub">CMVR Rule 125H AIS-140 NavIC+4G adapter status: <strong>awaiting_authorized_credentials</strong>.</p></div></div>
-      ${localBannerHtml()}
-      <div class="card"><table><thead><tr><th>Route</th><th>Vehicle Reg</th><th>GPS Adapter Status</th></tr></thead><tbody>${buses.map((b) => `<tr><td><strong>${esc(b.route_name)}</strong></td><td><code>${esc(b.vehicle_reg)}</code></td><td><span class="badge badge-amber">${esc(b.gps_adapter_status)}</span></td></tr>`).join("")}</tbody></table></div>
-    `;
+    initSafeZonesMap("zones-map", zones);
     return;
   }
 
   if (state.tab === "pickups") {
     let pickups = demo.pickups;
     let events = demo.pickup_events;
+    let kids = demo.children;
     if (!useLocal) {
-      try { const d = await apiFetch("/api/parent/pickups"); pickups = d.authorized_pickups || pickups; events = d.pickup_events || events; } catch { updateConnPill(false); }
+      try {
+        const [pRes, kRes] = await Promise.all([apiFetch("/api/parent/pickups"), apiFetch("/api/parent/children")]);
+        pickups = pRes.authorized_pickups || pickups;
+        events = pRes.pickup_events || events;
+        if (kRes.children && kRes.children.length) kids = kRes.children;
+      } catch { updateConnPill(false); }
     }
     main.innerHTML = `
-      <div class="page-header"><div><h1 class="page-title">Authorized Pickup Persons &amp; Gate PINs</h1><p class="page-sub">School gate staff must verify these 6-digit PINs before handing over your child.</p></div></div>
       ${localBannerHtml()}
       <div class="grid-2">
         <div class="card" style="margin-bottom:0;">
-          <div class="card-title"><span>Authorized Guardians</span></div>
-          <table><thead><tr><th>Name</th><th>Relation</th><th>6-Digit Gate PIN</th></tr></thead><tbody>${pickups.map((p) => `<tr><td><strong>${esc(p.person_name)}</strong></td><td>${esc(p.relation)}</td><td><code>${esc(p.verification_pin)}</code></td></tr>`).join("")}</tbody></table>
+          <div class="card-title"><span>Authorized Pickup PIN Passes</span></div>
+          ${pickups.map((p) => `<div class="pickup-pass"><div><strong>${esc(p.person_name)}</strong><div style="font-size:12px;color:var(--muted);">${esc(p.relation)}</div></div><div class="pin-digits">${esc(p.verification_pin)}</div></div>`).join("")}
         </div>
         <div class="card" style="margin-bottom:0;">
-          <div class="card-title"><span>Authorize New Guardian</span></div>
+          <div class="card-title"><span>Authorize New Guardian (POST /api/parent/pickups)</span></div>
           <form class="form-grid" onsubmit="addPickupPerson(event)">
-            <div><label>Full Name</label><input id="pk-name" placeholder="e.g. Priya Verma" required /></div>
-            <div><label>Relation</label><input id="pk-rel" placeholder="e.g. Aunt / Driver" required /></div>
-            <button class="btn btn-primary" type="submit">Generate 6-Digit Pickup PIN</button>
+            <div><label>Child</label><select id="pk-child">${kids.map((c) => `<option value="${esc(c.id)}">${esc(c.display_name)}</option>`).join("")}</select></div>
+            <div><label>Guardian Full Name</label><input id="pk-name" placeholder="e.g. Priya Verma" required /></div>
+            <div><label>Relation</label><input id="pk-rel" placeholder="e.g. Aunt / Authorized Driver" required /></div>
+            <button class="btn btn-primary" type="submit">Generate 6-Digit Gate PIN</button>
           </form>
         </div>
       </div>
       <div class="card">
         <div class="card-title"><span>Recent School Gate Handover Events</span></div>
-        ${events.map((e) => `<div style="padding:7px 0;border-bottom:1px solid var(--border);"><span class="badge ${e.result === "APPROVED" ? "badge-ok" : "badge-red"}">${esc(e.result)}</span> <strong>${esc(e.matched_person || "MISMATCH BLOCKED")}</strong> (${esc(e.created_at)})</div>`).join("") || "<p>No gate events yet.</p>"}
+        ${events.map((e) => `<div style="padding:8px 0;border-bottom:1px solid var(--border);"><span class="badge ${e.result === "APPROVED" ? "badge-ok" : "badge-red"}">${esc(e.result)}</span> <strong>${esc(e.matched_person || "MISMATCH BLOCKED")}</strong> (${esc(e.created_at)})</div>`).join("") || "<p>No gate events yet.</p>"}
       </div>
     `;
     return;
@@ -544,15 +534,12 @@ async function renderParent() {
   if (state.tab === "alerts") {
     let sos = demo.sos_alerts;
     let ai = demo.ai_alerts;
-    if (!useLocal) {
-      try { const d = await apiFetch("/api/parent/alerts"); sos = d.child_sos_alerts || sos; ai = d.ai_sensor_risk_alerts || ai; } catch { updateConnPill(false); }
-    }
+    if (!useLocal) { try { const d = await apiFetch("/api/parent/alerts"); sos = d.child_sos_alerts || sos; ai = d.ai_sensor_risk_alerts || ai; } catch { updateConnPill(false); } }
     main.innerHTML = `
-      <div class="page-header"><div><h1 class="page-title">Child SOS (Red) vs AI / Sensor Risk (Amber)</h1><p class="page-sub">Child-initiated SOS alerts always override AI/sensor cues.</p></div></div>
       ${localBannerHtml()}
       <div class="card">
         <div class="card-title"><span style="color:var(--danger);">Priority 1: Child-Initiated SOS</span><span class="badge badge-red">${sos.filter((a) => a.status !== "resolved").length} Open</span></div>
-        ${sos.length ? sos.map((a) => `<div style="padding:10px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><div><strong>${esc(a.title)}</strong> <span class="badge ${a.status === "resolved" ? "badge-ok" : "badge-red"}">${esc(a.status)}</span></div>${a.status !== "resolved" ? `<button class="btn btn-sm" onclick="actAlert('${esc(a.id)}','resolve','sos')">Resolve</button>` : ""}</div>`).join("") : "<p style='color:var(--muted);'>No active Child SOS alerts. Test from Child Safe Space to see it appear here immediately.</p>"}
+        ${sos.length ? sos.map((a) => `<div style="padding:10px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><div><strong>${esc(a.title)}</strong> <span class="badge ${a.status === "resolved" ? "badge-ok" : "badge-red"}">${esc(a.status)}</span></div>${a.status !== "resolved" ? `<button class="btn btn-sm" onclick="actAlert('${esc(a.id)}','resolve','sos')">Resolve</button>` : ""}</div>`).join("") : "<p style='color:var(--muted);'>No active Child SOS alerts. Press SOS in Child Safe Space to test live priority escalation.</p>"}
       </div>
       <div class="card">
         <div class="card-title"><span style="color:var(--amber);">Priority 2: AI / Sensor Risk Cues (Parent Check Required)</span></div>
@@ -562,36 +549,34 @@ async function renderParent() {
     return;
   }
 
+  if (state.tab === "transport") {
+    let buses = demo.buses;
+    if (!useLocal) { try { const d = await apiFetch("/api/parent/transport"); if (d.buses) buses = d.buses; } catch { updateConnPill(false); } }
+    main.innerHTML = `${localBannerHtml()}<div class="grid-2"><div class="card" style="margin-bottom:0;"><div class="card-title"><span>School Bus Corridor &amp; Near-Miss Greyspots</span><span class="badge badge-amber">RoadLens School Safety</span></div><div id="bus-corridor-map" class="map-box" style="height:280px;"></div></div><div class="card" style="margin-bottom:0;"><div class="card-title"><span>School-Zone Near-Miss Reduction (iRASTE 41% Benchmark)</span></div><div style="height:240px;position:relative;"><canvas id="bus-corridor-chart"></canvas></div><p style="font-size:11.5px;color:var(--muted);margin:8px 0 0;">Illustrative 90-day pilot template inspired by iRASTE Nagpur (41% fewer bus crashes).</p></div></div><div class="card"><div class="card-title"><span>School Bus Fleet (CMVR Rule 125H AIS-140)</span><span class="badge badge-amber">Awaiting Credentials</span></div><table><thead><tr><th>Route</th><th>Vehicle Reg</th><th>GPS Adapter Status</th></tr></thead><tbody>${buses.map((b) => `<tr><td><strong>${esc(b.route_name)}</strong></td><td><code>${esc(b.vehicle_reg)}</code></td><td><span class="badge badge-amber">${esc(b.gps_adapter_status)}</span></td></tr>`).join("")}</tbody></table></div>`;
+    if (window.LAYKModules) { window.LAYKModules.renderSchoolBusCorridorMap("bus-corridor-map"); window.LAYKModules.renderCorridorSafetyChart("bus-corridor-chart"); }
+    return;
+  }
+
   if (state.tab === "safeguarding") {
     let cases = demo.safeguarding;
-    if (!useLocal) {
-      try { const d = await apiFetch("/api/parent/safeguarding"); cases = d.cases || cases; } catch { updateConnPill(false); }
-    }
-    main.innerHTML = `<div class="page-header"><div><h1 class="page-title">Confidential Safeguarding Cases</h1><p class="page-sub">Visible only to parents and the school's designated Safeguarding Officer (POCSO Sec. 23 identity protection).</p></div></div>${localBannerHtml()}<div class="card">${cases.map((c) => `<div style="padding:10px 0;border-bottom:1px solid var(--border);"><strong>${esc(c.category)}</strong>: ${esc(c.description)} <span class="badge badge-amber">${esc(c.status)}</span></div>`).join("") || "<p>No open safeguarding cases.</p>"}</div>`;
+    if (!useLocal) { try { const d = await apiFetch("/api/parent/safeguarding"); cases = d.cases || cases; } catch { updateConnPill(false); } }
+    main.innerHTML = `${localBannerHtml()}<div class="card"><div class="card-title"><span>Confidential Safeguarding Cases (POCSO Sec. 23 Identity Protected)</span></div>${cases.map((c) => `<div style="padding:10px 0;border-bottom:1px solid var(--border);"><strong>${esc(c.category)}</strong>: ${esc(c.description)} <span class="badge badge-amber">${esc(c.status)}</span></div>`).join("") || "<p>No open safeguarding cases.</p>"}</div>`;
     return;
   }
 
   if (state.tab === "wellbeing") {
     let moods = demo.moods;
-    if (!useLocal) {
-      try { const d = await apiFetch("/api/parent/wellbeing"); moods = d.checkins || moods; } catch { updateConnPill(false); }
-    }
-    main.innerHTML = `<div class="page-header"><div><h1 class="page-title">Voluntary Mood Check-In History</h1><p class="page-sub">Non-clinical, child-initiated check-ins only. No emotion scanning or biometric inference.</p></div></div>${localBannerHtml()}<div class="card">${moods.map((m) => `<div style="padding:9px 0;border-bottom:1px solid var(--border);"><span class="badge badge-info">${esc(m.mood_tag)}</span> ${esc(m.note || "")} <span style="color:var(--muted);font-size:12px;">(${esc(m.created_at || "recent")})</span></div>`).join("") || "<p>No check-ins recorded yet.</p>"}</div>`;
+    if (!useLocal) { try { const d = await apiFetch("/api/parent/wellbeing"); moods = d.checkins || moods; } catch { updateConnPill(false); } }
+    main.innerHTML = `${localBannerHtml()}<div class="card"><div class="card-title"><span>Voluntary Mood Check-In Timeline (Non-Clinical)</span></div>${moods.map((m) => `<div style="padding:9px 0;border-bottom:1px solid var(--border);"><span class="badge badge-info">${esc(m.mood_tag)}</span> ${esc(m.note || "")} <span style="color:var(--muted);font-size:12px;">(${esc(m.created_at || "recent")})</span></div>`).join("") || "<p>No check-ins recorded yet.</p>"}</div>`;
     return;
   }
 
   let contacts = demo.contacts;
-  if (!useLocal) {
-    try { const d = await apiFetch("/api/parent/contacts"); contacts = d.contacts || contacts; } catch { updateConnPill(false); }
-  }
+  if (!useLocal) { try { const d = await apiFetch("/api/parent/contacts"); contacts = d.contacts || contacts; } catch { updateConnPill(false); } }
   main.innerHTML = `
-    <div class="page-header"><div><h1 class="page-title">Emergency Contacts &amp; DPDP Data Portability</h1><p class="page-sub">Export all isolated family records anytime under DPDP Act 2023.</p></div></div>
     ${localBannerHtml()}
     <div class="grid-2">
-      <div class="card" style="margin-bottom:0;">
-        <div class="card-title"><span>Trusted Emergency Contacts</span></div>
-        ${contacts.map((c) => `<div style="padding:8px 0;border-bottom:1px solid var(--border);">#${esc(c.priority)} <strong>${esc(c.name)}</strong> (${esc(c.relation)}): <a href="tel:${esc(c.phone)}">${esc(c.phone)}</a></div>`).join("")}
-      </div>
+      <div class="card" style="margin-bottom:0;"><div class="card-title"><span>Emergency Contacts</span></div>${contacts.map((c) => `<div style="padding:8px 0;border-bottom:1px solid var(--border);">#${esc(c.priority)} <strong>${esc(c.name)}</strong> (${esc(c.relation)}): <a href="tel:${esc(c.phone)}">${esc(c.phone)}</a></div>`).join("")}</div>
       <div class="card" style="margin-bottom:0;">
         <div class="card-title"><span>Add Emergency Contact</span></div>
         <form class="form-grid" onsubmit="addEmergencyContact(event)">
@@ -602,113 +587,117 @@ async function renderParent() {
         </form>
       </div>
     </div>
-    <div class="card">
-      <div class="card-title"><span>DPDP Data Portability Export</span></div>
-      <p style="font-size:13px;color:var(--muted);margin:0 0 12px;">Download all children, baby logs, safe zones, pickups, and consent records as JSON.</p>
-      <button class="btn btn-primary btn-sm" onclick="downloadDpdpExport()">Download Family Data (JSON)</button>
-    </div>
+    <div class="card"><div class="card-title"><span>DPDP Act 2023 Data Portability</span></div><p style="font-size:13px;color:var(--muted);margin:0 0 12px;">Download all isolated family records stored in your account as JSON.</p><button class="btn btn-primary btn-sm" onclick="downloadDpdpExport()">Download Family Data (JSON)</button></div>
   `;
 }
 
 async function renderBabyPortal() {
   const main = document.getElementById("main-content");
   const demo = getDemoState();
-  const kids = demo.children;
+  const useLocal = isLocalMode();
+  let kids = demo.children;
+  if (!useLocal) { try { const d = await apiFetch("/api/parent/children"); if (d.children && d.children.length) kids = d.children; } catch { updateConnPill(false); } }
   const baby = kids.find((c) => c.mode === "baby_infant") || kids[0];
 
   if (!baby) {
-    main.innerHTML = `
-      <div class="page-header"><div><h1 class="page-title">Baby &amp; Infant Nursery Hub (0-3 yrs)</h1><p class="page-sub">Local-edge LAN only. Add an infant profile with DPDP consent first.</p></div></div>
-      <div class="card"><button class="btn btn-primary" onclick="switchPortal('parent');switchTab('children')">Add Infant Profile</button></div>
-    `;
+    main.innerHTML = `<div class="card"><strong>Add an infant profile with DPDP consent first</strong><div style="margin-top:10px;"><button class="btn btn-primary" onclick="switchPortal('parent');switchTab('children')">Add Infant Profile</button></div></div>`;
     return;
   }
 
-  const logs = demo.baby_logs.filter((l) => l.child_id === baby.id);
+  let logs = demo.baby_logs.filter((l) => l.child_id === baby.id);
+  let nudge = "Keep the crib clear of loose pillows and blankets. Tap below to record the next feed or nap.";
+  if (!useLocal) {
+    try {
+      const bData = await apiFetch(`/api/parent/baby/${encodeURIComponent(baby.id)}`);
+      logs = bData.routine_logs || logs;
+      if (bData.routine_nudge) nudge = bData.routine_nudge;
+    } catch { updateConnPill(false); }
+  }
 
   if (state.tab === "nursery") {
     main.innerHTML = `
-      <div class="page-header">
+      <div class="hero-banner">
         <div>
-          <h1 class="page-title">Baby &amp; Infant Nursery Hub (${esc(baby.display_name)})</h1>
-          <p class="page-sub">Local-edge Wi-Fi LAN processing only (zero cloud video/audio upload).</p>
+          <h1 class="hero-title">${esc(baby.display_name)} - Nursery Monitor</h1>
+          <p class="hero-sub">Local-edge home Wi-Fi processing only. Raw video and audio never leave your home network.</p>
         </div>
-        <button class="btn btn-sm" onclick="doLogout()">Sign Out</button>
+        <button class="btn" style="background:rgba(255,255,255,0.18);color:#fff;border-color:rgba(255,255,255,0.35);" onclick="doLogout()">Sign Out</button>
       </div>
       ${localBannerHtml()}
-      <div class="card" style="border-color:#6366f1;background:#eef2ff;font-size:12.5px;padding:12px 16px;">
-        <strong>CDSCO Non-Medical Notice:</strong> This nursery hub is a routine care and local-edge visual convenience tool only. It is not a medical device and makes zero SIDS, apnea, oxygen, or clinical diagnosis claims.
+      <div class="card" style="border-color:#7c3aed;background:#ede9fe;font-size:12.5px;padding:12px 16px;">
+        <strong>CDSCO Non-Medical Disclaimer:</strong> Routine care and local-edge visual convenience tool only. Not a medical device; makes zero SIDS, apnea, oxygen, or clinical claims.
       </div>
       <div class="grid-2">
-        <div class="nursery-frame">
+        <div class="nursery-stage">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span class="badge" style="background:rgba(255,255,255,0.16);color:#fff;">LOCAL_EDGE_ONLY (LAN)</span>
-            <button class="btn btn-sm" style="background:rgba(255,255,255,0.16);color:#fff;border-color:rgba(255,255,255,0.3);" onclick="toggleNurseryShutter()">${state.nurseryShutterClosed ? "Open Privacy Shutter" : "Close Privacy Shutter"}</button>
+            <span class="badge" style="background:rgba(255,255,255,0.18);color:#fff;">LOCAL_EDGE_ONLY (LAN)</span>
+            <button class="btn btn-sm" style="background:rgba(255,255,255,0.18);color:#fff;border-color:rgba(255,255,255,0.3);" onclick="toggleNurseryShutter()">${state.nurseryShutterClosed ? "Open Privacy Shutter" : "Close Privacy Shutter"}</button>
           </div>
-          <div style="text-align:center;padding:24px 10px;">
-            <div style="font-size:15px;font-weight:800;">${state.nurseryShutterClosed ? "Privacy Shutter Closed" : "Local LAN Camera Slot Standby"}</div>
-            <div style="font-size:12px;opacity:0.82;margin-top:4px;">${state.nurseryShutterClosed ? "Local video & microphone muted." : "Connect local RTSP/WebRTC nursery camera on home Wi-Fi. Raw frames never leave LAN."}</div>
+          <div style="text-align:center;padding:10px 0;">
+            <svg width="78" height="58" viewBox="0 0 80 60" fill="none" stroke="#ddd6fe" stroke-width="2">
+              <rect x="10" y="14" width="60" height="34" rx="8"></rect>
+              <line x1="22" y1="14" x2="22" y2="48"></line><line x1="34" y1="14" x2="34" y2="48"></line><line x1="46" y1="14" x2="46" y2="48"></line><line x1="58" y1="14" x2="58" y2="48"></line>
+              <line x1="16" y1="48" x2="16" y2="56"></line><line x1="64" y1="48" x2="64" y2="56"></line>
+            </svg>
+            <div style="font-size:15px;font-weight:900;margin-top:4px;">${state.nurseryShutterClosed ? "Privacy Shutter Closed" : "Local LAN Nursery Camera Standby"}</div>
+            ${nurseryWaveformSvg(state.nurseryShutterClosed)}
           </div>
           <div style="display:flex;justify-content:space-between;font-size:12px;opacity:0.9;">
-            <span>Room Temp (Demo): 24.2 C</span>
-            <span>Humidity (Demo): 52%</span>
+            <span>Cloud Upload: 0 KB (Blocked)</span>
+            <span>Acoustic Cry Nudge: Local Only</span>
           </div>
         </div>
         <div class="card" style="margin-bottom:0;">
-          <div class="card-title"><span>Quick-Tap Care Logger</span><span class="badge badge-info">Non-Medical</span></div>
-          <p style="font-size:13px;color:var(--muted);margin-top:0;">One tap records feeding, diaper, nap, or a visual posture check reminder.</p>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
-            <button class="btn btn-primary btn-sm" onclick="quickBabyLog('${esc(baby.id)}','feeding','Quick-logged feeding')">+ Feeding</button>
+          <div class="card-title"><span>Nursery Comfort &amp; Quick Care</span><span class="badge badge-info">Non-Medical</span></div>
+          <div class="gauge-row">
+            ${ringGaugeSvg("24.2 C", 68, "#7c3aed", "Room Temp (Demo)")}
+            ${ringGaugeSvg("52%", 52, "#0ea5e9", "Humidity (Demo)")}
+            ${ringGaugeSvg(`${logs.length}`, Math.min(100, logs.length * 18), "#10b981", "Logged Today")}
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;">
+            <button class="btn btn-primary btn-sm" onclick="quickBabyLog('${esc(baby.id)}','feeding','Quick-logged milk feeding')">+ Feeding</button>
             <button class="btn btn-sm" onclick="quickBabyLog('${esc(baby.id)}','diaper','Quick-logged diaper change')">+ Diaper</button>
-            <button class="btn btn-sm" onclick="quickBabyLog('${esc(baby.id)}','nap_start','Settled for nap')">+ Nap Start</button>
+            <button class="btn btn-sm" onclick="quickBabyLog('${esc(baby.id)}','nap_start','Settled on back for nap')">+ Nap Start</button>
             <button class="btn btn-sm" onclick="quickBabyLog('${esc(baby.id)}','nap_end','Woke up from nap')">+ Nap End</button>
-            <button class="btn btn-sm" onclick="quickBabyLog('${esc(baby.id)}','posture_check','Parent completed visual crib check')">+ Visual Check</button>
+            <button class="btn btn-sm" onclick="quickBabyLog('${esc(baby.id)}','room_env','Parent completed visual crib check')">+ Visual Check</button>
           </div>
-          <div style="padding:10px 12px;border-radius:10px;background:var(--accent-soft);font-size:13px;">
-            <strong>Routine Nudge:</strong> Last logged event was <strong>${logs[0] ? esc(logs[0].event_type) : "none"}</strong> (${logs[0] ? esc(logs[0].logged_at) : "-"}). Remember to keep the crib clear of loose pillows and blankets.
-          </div>
+          <div style="padding:10px 12px;border-radius:12px;background:var(--accent-soft);font-size:12.5px;"><strong>Routine Nudge:</strong> ${esc(nudge)}</div>
         </div>
       </div>
+      <div class="card"><div class="card-title"><span>Today's Nursery Care Activity Chart</span><span class="badge badge-info">Non-Medical Log</span></div><div style="height:200px;position:relative;"><canvas id="baby-routine-chart"></canvas></div></div>
     `;
+    if (window.LAYKModules) window.LAYKModules.renderBabyRoutineChart("baby-routine-chart", logs);
     return;
   }
 
   if (state.tab === "timeline") {
     main.innerHTML = `
-      <div class="page-header"><div><h1 class="page-title">Feeding, Diaper &amp; Nap Timeline (${esc(baby.display_name)})</h1></div></div>
       ${localBannerHtml()}
       <div class="card">
+        <div class="card-title"><span>Log Nursery Routine Event (POST /api/parent/baby/logs)</span></div>
         <form class="form-grid" onsubmit="logBabyEvent(event, '${esc(baby.id)}')">
-          <div><label>Event Type</label><select id="b-type"><option value="feeding">Feeding</option><option value="diaper">Diaper</option><option value="nap_start">Nap Start</option><option value="nap_end">Nap End</option><option value="cry_nudge">Cry Event Nudge (Test)</option></select></div>
+          <div><label>Event Type</label><select id="b-type"><option value="feeding">Feeding</option><option value="diaper">Diaper</option><option value="nap_start">Nap Start</option><option value="nap_end">Nap End</option><option value="cry_alert">Cry Alert (Test)</option><option value="room_env">Visual Crib / Room Check</option></select></div>
           <div><label>Optional Note</label><input id="b-note" placeholder="e.g. 120 ml milk, calm sleep" /></div>
           <button class="btn btn-primary" type="submit">Save Routine Log</button>
         </form>
       </div>
       <div class="card">
-        <table><thead><tr><th>Type</th><th>Note</th><th>Time</th></tr></thead><tbody>
-        ${logs.map((l) => `<tr><td><span class="badge badge-info">${esc(l.event_type)}</span></td><td>${esc(l.note)}</td><td>${esc(l.logged_at)}</td></tr>`).join("") || '<tr><td colspan="3">No logs yet.</td></tr>'}
-        </tbody></table>
+        <div class="card-title"><span>${esc(baby.display_name)} Routine Timeline</span></div>
+        <table><thead><tr><th>Type</th><th>Note</th><th>Time</th></tr></thead><tbody>${logs.map((l) => `<tr><td><span class="badge badge-info">${esc(l.event_type)}</span></td><td>${esc(l.note)}</td><td>${esc(l.logged_at)}</td></tr>`).join("") || '<tr><td colspan="3">No logs yet.</td></tr>'}</tbody></table>
       </div>
     `;
     return;
   }
 
-  main.innerHTML = `
-    <div class="page-header"><div><h1 class="page-title">Baby Profile &amp; DPDP Consent</h1></div></div>
-    <div class="card">
-      <strong>${esc(baby.display_name)}</strong> (${esc(baby.age_band)})
-      <p style="font-size:13px;color:var(--muted);">DPDP Act 2023 Section 9 Verifiable Parental Consent: <span class="badge badge-ok">Verified</span></p>
-      <button class="btn btn-sm" onclick="switchPortal('parent');switchTab('children')">Manage Children in Parent Portal</button>
-    </div>
-  `;
+  main.innerHTML = `<div class="card"><div class="card-title"><span>Infant Profile &amp; DPDP Consent</span><span class="badge badge-ok">Verified</span></div><p><strong>${esc(baby.display_name)}</strong> (${esc(baby.age_band)})</p><button class="btn btn-sm" onclick="switchPortal('parent');switchTab('children')">Manage Children in Parent Hub</button></div>`;
 }
 
-function toggleNurseryShutter() {
-  state.nurseryShutterClosed = !state.nurseryShutterClosed;
-  render();
-}
+function toggleNurseryShutter() { state.nurseryShutterClosed = !state.nurseryShutterClosed; render(); }
 
-function quickBabyLog(childId, type, note) {
+async function quickBabyLog(childId, type, note) {
+  if (!isLocalMode()) {
+    try { await apiFetch("/api/parent/baby/logs", { method: "POST", body: JSON.stringify({ child_id: childId, event_type: type, note, room_temp_c: 24.2, room_humidity_pct: 52.0 }) }); render(); return; } catch { updateConnPill(false); }
+  }
   const demo = getDemoState();
   demo.baby_logs.unshift({ id: `bl_${Date.now().toString().slice(-5)}`, child_id: childId, event_type: type, note, logged_at: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) });
   saveDemoState(demo);
@@ -717,25 +706,12 @@ function quickBabyLog(childId, type, note) {
 
 async function logBabyEvent(ev, childId) {
   ev.preventDefault();
-  const type = document.getElementById("b-type").value;
-  const note = document.getElementById("b-note").value.trim() || "Logged by parent";
-  if (!isLocalMode()) {
-    try {
-      await apiFetch("/api/parent/baby/logs", { method: "POST", body: JSON.stringify({ child_id: childId, event_type: type, note }) });
-      render();
-      return;
-    } catch { updateConnPill(false); }
-  }
-  quickBabyLog(childId, type, note);
+  await quickBabyLog(childId, document.getElementById("b-type").value, document.getElementById("b-note").value.trim() || "Logged by parent");
 }
 
 async function actAlert(id, action, kind) {
   if (!isLocalMode()) {
-    try {
-      await apiFetch(`/api/parent/alerts/${id}/action`, { method: "POST", body: JSON.stringify({ action }) });
-      render();
-      return;
-    } catch { updateConnPill(false); }
+    try { await apiFetch(`/api/parent/alerts/${id}/action`, { method: "POST", body: JSON.stringify({ action }) }); render(); return; } catch { updateConnPill(false); }
   }
   const demo = getDemoState();
   const arr = kind === "sos" ? demo.sos_alerts : demo.ai_alerts;
@@ -747,69 +723,44 @@ async function actAlert(id, action, kind) {
 
 async function addChildProfile(ev) {
   ev.preventDefault();
-  const payload = {
-    display_name: document.getElementById("ch-name").value.trim(),
-    age_band: document.getElementById("ch-age").value,
-    mode: document.getElementById("ch-mode").value,
-    dpdp_verifiable_parental_consent: document.getElementById("ch-consent").checked,
-  };
-  if (!isLocalMode()) {
-    try { await apiFetch("/api/parent/children", { method: "POST", body: JSON.stringify(payload) }); render(); return; } catch { updateConnPill(false); }
-  }
+  const payload = { display_name: document.getElementById("ch-name").value.trim(), age_band: document.getElementById("ch-age").value, mode: document.getElementById("ch-mode").value, dpdp_verifiable_parental_consent: document.getElementById("ch-consent").checked };
+  if (!isLocalMode()) { try { await apiFetch("/api/parent/children", { method: "POST", body: JSON.stringify(payload) }); render(); return; } catch { updateConnPill(false); } }
   const demo = getDemoState();
-  demo.children.push({
-    id: `ch_${Date.now().toString().slice(-5)}`,
-    display_name: payload.display_name,
-    age_band: payload.age_band,
-    mode: payload.mode,
-    current_status_text: payload.mode === "baby_infant" ? "At Home Nursery (Local-Edge LAN)" : "Safe with Family",
-    medical_allergy_notes: "None listed",
-    dpdp_verifiable_parental_consent: payload.dpdp_verifiable_parental_consent,
-    attendance: "at_home",
-  });
+  demo.children.push({ id: `ch_${Date.now().toString().slice(-5)}`, display_name: payload.display_name, age_band: payload.age_band, mode: payload.mode, current_status_text: payload.mode === "baby_infant" ? "At Home Nursery (Local-Edge LAN)" : "Safe with Family", medical_allergy_notes: "None listed", dpdp_verifiable_parental_consent: payload.dpdp_verifiable_parental_consent, attendance: "at_home" });
   saveDemoState(demo);
   render();
 }
 
-function addSafeZone(ev) {
+async function addSafeZone(ev) {
   ev.preventDefault();
-  const demo = getDemoState();
-  demo.safe_zones.push({
-    id: `sz_${Date.now().toString().slice(-5)}`,
+  const payload = {
+    child_id: document.getElementById("sz-child").value,
     label: document.getElementById("sz-label").value.trim(),
     lat: 28.56 + (Math.random() * 0.04 - 0.02),
     lon: 77.36 + (Math.random() * 0.04 - 0.02),
     radius_meters: Number(document.getElementById("sz-rad").value || 200),
-  });
+  };
+  if (!isLocalMode()) { try { await apiFetch("/api/parent/safe-zones", { method: "POST", body: JSON.stringify(payload) }); render(); return; } catch { updateConnPill(false); } }
+  const demo = getDemoState();
+  demo.safe_zones.push(Object.assign({ id: `sz_${Date.now().toString().slice(-5)}` }, payload));
   saveDemoState(demo);
   render();
 }
 
-function addPickupPerson(ev) {
+async function addPickupPerson(ev) {
   ev.preventDefault();
+  const payload = { child_id: document.getElementById("pk-child").value, person_name: document.getElementById("pk-name").value.trim(), relation: document.getElementById("pk-rel").value.trim() };
+  if (!isLocalMode()) { try { await apiFetch("/api/parent/pickups", { method: "POST", body: JSON.stringify(payload) }); render(); return; } catch { updateConnPill(false); } }
   const demo = getDemoState();
-  const pin = String(Math.floor(100000 + Math.random() * 900000));
-  demo.pickups.push({
-    id: `pk_${Date.now().toString().slice(-5)}`,
-    person_name: document.getElementById("pk-name").value.trim(),
-    relation: document.getElementById("pk-rel").value.trim(),
-    verification_pin: pin,
-  });
+  demo.pickups.push(Object.assign({ id: `pk_${Date.now().toString().slice(-5)}`, verification_pin: String(Math.floor(100000 + Math.random() * 900000)) }, payload));
   saveDemoState(demo);
   render();
 }
 
 async function addEmergencyContact(ev) {
   ev.preventDefault();
-  const payload = {
-    priority: 1,
-    name: document.getElementById("ec-name").value.trim(),
-    relation: document.getElementById("ec-rel").value.trim(),
-    phone: document.getElementById("ec-phone").value.trim(),
-  };
-  if (!isLocalMode()) {
-    try { await apiFetch("/api/parent/contacts", { method: "POST", body: JSON.stringify(payload) }); render(); return; } catch { updateConnPill(false); }
-  }
+  const payload = { priority: 1, name: document.getElementById("ec-name").value.trim(), relation: document.getElementById("ec-rel").value.trim(), phone: document.getElementById("ec-phone").value.trim() };
+  if (!isLocalMode()) { try { await apiFetch("/api/parent/contacts", { method: "POST", body: JSON.stringify(payload) }); render(); return; } catch { updateConnPill(false); } }
   const demo = getDemoState();
   demo.contacts.push({ priority: demo.contacts.length + 1, name: payload.name, relation: payload.relation, phone: payload.phone });
   saveDemoState(demo);
@@ -818,17 +769,8 @@ async function addEmergencyContact(ev) {
 
 async function downloadDpdpExport() {
   let data = null;
-  if (!isLocalMode()) {
-    try { data = await apiFetch("/api/parent/export"); } catch { updateConnPill(false); }
-  }
-  if (!data) {
-    data = {
-      exported_at: new Date().toISOString(),
-      standard: "DPDP Act 2023 Data Portability Export",
-      family_id: state.user ? state.user.family_id : "fam_local",
-      records: getDemoState(),
-    };
-  }
+  if (!isLocalMode()) { try { data = await apiFetch("/api/parent/export"); } catch { updateConnPill(false); } }
+  if (!data) data = { exported_at: new Date().toISOString(), standard: "DPDP Act 2023 Data Portability Export", family_id: state.user ? state.user.family_id : "fam_local", records: getDemoState() };
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -839,16 +781,15 @@ async function downloadDpdpExport() {
 async function renderChild() {
   const main = document.getElementById("main-content");
   const demo = getDemoState();
-  const kid = demo.children.find((c) => c.mode === "child_school") || demo.children[0];
 
   if (state.tab === "home") {
     main.innerHTML = `
-      <div class="page-header">
+      <div class="hero-banner">
         <div>
-          <h1 class="page-title">Hi, ${esc(state.user.full_name || (kid && kid.display_name) || "Friend")}</h1>
-          <p class="page-sub">Your safe space. Everything here is visible to you - no hidden tracking.</p>
+          <h1 class="hero-title">Hi, ${esc(state.user.full_name || "Friend")}</h1>
+          <p class="hero-sub">Your safe space. Everything here is transparent - no hidden tracking.</p>
         </div>
-        <button class="btn btn-sm" onclick="doLogout()">Sign Out</button>
+        <button class="btn" style="background:rgba(255,255,255,0.18);color:#fff;border-color:rgba(255,255,255,0.35);" onclick="doLogout()">Sign Out</button>
       </div>
       ${localBannerHtml()}
       <div class="card" style="background:var(--accent-soft);border-color:var(--accent);">
@@ -856,7 +797,7 @@ async function renderChild() {
       </div>
       <div class="card">
         <button class="sos-hero" onclick="sendChildSos()">ONE-TOUCH CHILD SOS</button>
-        <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;">
+        <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;">
           <a href="tel:1098" class="btn btn-primary" style="text-decoration:none;">Call Childline 1098</a>
           <a href="tel:112" class="btn" style="text-decoration:none;">Call Emergency 112</a>
         </div>
@@ -870,57 +811,60 @@ async function renderChild() {
     return;
   }
 
-  if (state.tab === "report") {
-    main.innerHTML = `
-      <div class="page-header"><div><h1 class="page-title">Need Help? Private Safety Report</h1><p class="page-sub">Private from classmates and kept locked, except when a trusted adult or school Safeguarding Officer must step in to keep you safe (POCSO Sec. 19 protection).</p></div></div>
-      ${localBannerHtml()}
-      <div class="card">
-        <form class="form-grid" onsubmit="submitChildReport(event)">
-          <div><label>What happened?</label><select id="cr-cat"><option value="bullying">Bullying</option><option value="cyberbullying">Cyberbullying</option><option value="unsafe_link">Unsafe Link / Message</option><option value="other">Something made me uncomfortable</option></select></div>
-          <div><label>Tell a trusted adult in your own words</label><textarea id="cr-desc" rows="3" required placeholder="You are safe to share here"></textarea></div>
-          <button class="btn btn-primary" type="submit">Send Privately to Trusted Adults</button>
-        </form>
-        <div id="cr-out" style="margin-top:10px;font-size:13.5px;"></div>
-      </div>
-    `;
-    return;
-  }
-
   if (state.tab === "mood") {
     const moods = [
-      { id: "happy", label: "Happy" },
-      { id: "calm", label: "Calm" },
-      { id: "tired", label: "Tired" },
-      { id: "worried", label: "Worried" },
-      { id: "sad", label: "Sad" },
-      { id: "talk_to_adult", label: "Want to Talk to an Adult" },
+      { id: "happy", emoji: "&#128522;", label: "Happy" },
+      { id: "calm", emoji: "&#128524;", label: "Calm" },
+      { id: "tired", emoji: "&#128564;", label: "Tired" },
+      { id: "worried", emoji: "&#128543;", label: "Worried" },
+      { id: "sad", emoji: "&#128546;", label: "Sad" },
+      { id: "talk_to_adult", emoji: "&#128483;", label: "Talk to an Adult" },
     ];
     main.innerHTML = `
-      <div class="page-header"><div><h1 class="page-title">Voluntary Mood Check-In</h1><p class="page-sub">No clinical labels or face scanning. Share only if you want your parents to know how your day feels.</p></div></div>
       ${localBannerHtml()}
       <div class="card">
+        <div class="card-title"><span>How Are You Feeling Today? (Voluntary &amp; Non-Clinical)</span></div>
+        <p style="font-size:13px;color:var(--muted);margin-top:0;">No face scanning or clinical labels. Tap only if you want to share with your parents.</p>
         <div class="mood-grid">
-          ${moods.map((m) => `<button class="mood-btn" onclick="sendMood('${m.id}')">${esc(m.label)}</button>`).join("")}
+          ${moods.map((m) => `<button class="mood-btn" onclick="sendMood('${m.id}')"><span class="mood-emoji">${m.emoji}</span><span>${esc(m.label)}</span></button>`).join("")}
         </div>
-        <div id="md-out" style="margin-top:12px;font-size:13.5px;color:var(--primary);font-weight:700;"></div>
+        <div id="md-out" style="margin-top:14px;font-size:13.5px;color:var(--primary);font-weight:800;"></div>
       </div>
     `;
     return;
   }
 
-  const completed = demo.quests.filter((q) => q.done).length;
-  main.innerHTML = `
-    <div class="page-header"><div><h1 class="page-title">Digital Safety Quests (${completed}/${demo.quests.length} Completed)</h1><p class="page-sub">Check off each safety skill once you have practiced it with your family.</p></div></div>
-    ${localBannerHtml()}
-    ${demo.quests.map((x) => `
-      <div class="card" style="display:flex;align-items:flex-start;gap:12px;">
-        <input type="checkbox" ${x.done ? "checked" : ""} onchange="toggleQuest('${esc(x.id)}')" style="width:20px;height:20px;margin-top:2px;cursor:pointer;" />
-        <div>
-          <strong>${esc(x.title)}</strong>
-          <p style="margin:5px 0 0;color:var(--muted);font-size:13.5px;">${esc(x.tip)}</p>
-        </div>
+  if (state.tab === "quests") {
+    const completed = demo.quests.filter((q) => q.done).length;
+    const pct = Math.round((completed / Math.max(1, demo.quests.length)) * 100);
+    main.innerHTML = `
+      ${localBannerHtml()}
+      <div class="card">
+        <div class="card-title"><span>Digital Safety Quests Progress</span><span class="badge badge-ok">${completed}/${demo.quests.length} Stars</span></div>
+        <div class="progress-track"><div class="progress-fill" style="width:${pct}%;"></div></div>
       </div>
-    `).join("")}
+      ${demo.quests.map((x) => `
+        <div class="card" style="display:flex;align-items:flex-start;gap:12px;">
+          <input type="checkbox" ${x.done ? "checked" : ""} onchange="toggleQuest('${esc(x.id)}')" style="width:22px;height:22px;margin-top:2px;cursor:pointer;" />
+          <div><strong>${esc(x.title)}</strong><p style="margin:5px 0 0;color:var(--muted);font-size:13.5px;">${esc(x.tip)}</p></div>
+        </div>
+      `).join("")}
+    `;
+    return;
+  }
+
+  main.innerHTML = `
+    ${localBannerHtml()}
+    <div class="card">
+      <div class="card-title"><span>Need Help? Private Safety Report</span><span class="badge badge-info">POCSO Sec. 19 Protected</span></div>
+      <p style="font-size:13px;color:var(--muted);margin-top:0;">Private from classmates and kept locked, except when a trusted adult or Safeguarding Officer must step in to keep you safe.</p>
+      <form class="form-grid" onsubmit="submitChildReport(event)">
+        <div><label>What happened?</label><select id="cr-cat"><option value="bullying">Bullying</option><option value="cyberbullying">Cyberbullying</option><option value="unsafe_link">Unsafe Link / Message</option><option value="other">Something made me uncomfortable</option></select></div>
+        <div><label>Tell a trusted adult in your own words</label><textarea id="cr-desc" rows="3" required placeholder="You are safe to share here"></textarea></div>
+        <button class="btn btn-primary" type="submit">Send Privately</button>
+      </form>
+      <div id="cr-out" style="margin-top:10px;font-size:13.5px;"></div>
+    </div>
   `;
 }
 
@@ -937,7 +881,7 @@ async function sendChildSos() {
   if (!isLocalMode()) {
     try {
       const res = await apiFetch("/api/child/sos", { method: "POST", body: JSON.stringify({ note: "Child pressed One-Touch SOS" }) });
-      out.innerHTML = `<span class="badge badge-red">SOS Sent</span> Your parents and school safeguarding officer have been notified. Childline: <strong>${esc(res.helpline)}</strong>.`;
+      out.innerHTML = `<span class="badge badge-red">SOS Sent to API</span> Parents and school safeguarding officer notified. Childline: <strong>${esc(res.helpline)}</strong>.`;
       return;
     } catch { updateConnPill(false); }
   }
@@ -956,6 +900,7 @@ async function submitChildReport(ev) {
     try {
       const res = await apiFetch("/api/child/report", { method: "POST", body: JSON.stringify({ category: cat, description: desc }) });
       out.textContent = `Report sent (${res.id}). Shared with: ${res.shared_with}.`;
+      ev.target.reset();
       return;
     } catch { updateConnPill(false); }
   }
@@ -969,9 +914,7 @@ async function submitChildReport(ev) {
 
 async function sendMood(tag) {
   const out = document.getElementById("md-out");
-  if (!isLocalMode()) {
-    try { await apiFetch("/api/child/wellbeing", { method: "POST", body: JSON.stringify({ mood_tag: tag }) }); } catch { updateConnPill(false); }
-  }
+  if (!isLocalMode()) { try { await apiFetch("/api/child/wellbeing", { method: "POST", body: JSON.stringify({ mood_tag: tag }) }); } catch { updateConnPill(false); } }
   const demo = getDemoState();
   demo.moods.unshift({ id: `md_${Date.now().toString().slice(-5)}`, mood_tag: tag, note: "Shared voluntarily from Child Safe Space", created_at: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) });
   saveDemoState(demo);
@@ -981,25 +924,29 @@ async function sendMood(tag) {
 async function renderSchool() {
   const main = document.getElementById("main-content");
   const demo = getDemoState();
-  const students = demo.children.filter((c) => c.mode !== "baby_infant");
+  const useLocal = isLocalMode();
+  let students = demo.children.filter((c) => c.mode !== "baby_infant");
+  if (!useLocal) { try { const d = await apiFetch("/api/school/students"); if (d.students && d.students.length) students = d.students; } catch { updateConnPill(false); } }
 
   if (state.tab === "overview") {
+    let ov = null;
+    if (!useLocal) { try { ov = await apiFetch("/api/school/overview"); } catch { updateConnPill(false); } }
     const checkedIn = students.filter((s) => s.attendance === "checked_in").length;
-    const mismatches = demo.pickup_events.filter((e) => e.result !== "APPROVED").length;
+    const mismatches = ov ? ov.pickup_mismatches : demo.pickup_events.filter((e) => e.result !== "APPROVED").length;
     main.innerHTML = `
-      <div class="page-header">
+      <div class="hero-banner">
         <div>
-          <h1 class="page-title">School Safety Overview (${esc(state.user.school_id || "sch_lotus_01")})</h1>
-          <p class="page-sub">Signed in as ${esc(state.user.full_name)} (${esc(state.user.role)})</p>
+          <h1 class="hero-title">School Safety Operations (${esc((ov && ov.school_id) || state.user.school_id || "sch_lotus_01")})</h1>
+          <p class="hero-sub">Signed in as ${esc(state.user.full_name)} (${esc(state.user.role)})</p>
         </div>
-        <button class="btn btn-sm" onclick="doLogout()">Sign Out</button>
+        <button class="btn" style="background:rgba(255,255,255,0.18);color:#fff;border-color:rgba(255,255,255,0.35);" onclick="doLogout()">Sign Out</button>
       </div>
       ${localBannerHtml()}
-      <div class="grid">
-        <div class="card" style="margin:0;"><div style="font-size:12px;color:var(--muted);font-weight:700;">ENROLLED STUDENTS</div><div style="font-size:28px;font-weight:900;margin-top:4px;">${students.length}</div></div>
-        <div class="card" style="margin:0;"><div style="font-size:12px;color:var(--muted);font-weight:700;">CHECKED IN TODAY</div><div style="font-size:28px;font-weight:900;margin-top:4px;color:var(--ok);">${checkedIn}</div></div>
-        <div class="card" style="margin:0;"><div style="font-size:12px;color:var(--muted);font-weight:700;">REGISTERED BUSES</div><div style="font-size:28px;font-weight:900;margin-top:4px;">${demo.buses.length}</div></div>
-        <div class="card" style="margin:0;"><div style="font-size:12px;color:var(--muted);font-weight:700;">GATE PIN MISMATCHES</div><div style="font-size:28px;font-weight:900;margin-top:4px;color:var(--danger);">${mismatches}</div></div>
+      <div class="grid-cards">
+        <div class="card" style="margin:0;"><div style="font-size:12px;color:var(--muted);font-weight:800;">ENROLLED STUDENTS</div><div style="font-size:30px;font-weight:900;margin-top:4px;">${(ov && ov.enrolled_students) || students.length}</div></div>
+        <div class="card" style="margin:0;"><div style="font-size:12px;color:var(--muted);font-weight:800;">CHECKED IN TODAY</div><div style="font-size:30px;font-weight:900;margin-top:4px;color:var(--ok);">${checkedIn}</div></div>
+        <div class="card" style="margin:0;"><div style="font-size:12px;color:var(--muted);font-weight:800;">REGISTERED BUSES</div><div style="font-size:30px;font-weight:900;margin-top:4px;">${(ov && ov.buses_registered) || demo.buses.length}</div></div>
+        <div class="card" style="margin:0;"><div style="font-size:12px;color:var(--muted);font-weight:800;">GATE PIN MISMATCHES</div><div style="font-size:30px;font-weight:900;margin-top:4px;color:var(--danger);">${mismatches}</div></div>
       </div>
     `;
     return;
@@ -1007,18 +954,11 @@ async function renderSchool() {
 
   if (state.tab === "students") {
     main.innerHTML = `
-      <div class="page-header"><div><h1 class="page-title">Authorized Student Roster &amp; Attendance</h1></div></div>
       ${localBannerHtml()}
       <div class="card">
-        <table><thead><tr><th>Student</th><th>Status</th><th>Medical / Allergy Notes</th><th>Attendance Action</th></tr></thead><tbody>
-        ${students.map((s) => `
-          <tr>
-            <td><strong>${esc(s.display_name)}</strong><div><code>${esc(s.id)}</code></div></td>
-            <td><span class="badge ${s.attendance === "checked_in" ? "badge-ok" : "badge-info"}">${esc(s.attendance || "at_home")}</span></td>
-            <td>${esc(s.medical_allergy_notes || "None")}</td>
-            <td><button class="btn btn-sm" onclick="toggleStudentAttendance('${esc(s.id)}')">${s.attendance === "checked_in" ? "Mark Checked Out" : "Mark Checked In"}</button></td>
-          </tr>
-        `).join("")}
+        <div class="card-title"><span>Student Attendance Roster (POST /api/school/attendance)</span></div>
+        <table><thead><tr><th>Student</th><th>Status</th><th>Medical / Allergy Notes</th><th>Action</th></tr></thead><tbody>
+        ${students.map((s) => `<tr><td><strong>${esc(s.display_name)}</strong><div><code>${esc(s.id)}</code></div></td><td><span class="badge ${s.attendance === "checked_in" ? "badge-ok" : "badge-info"}">${esc(s.attendance || "checked_in")}</span></td><td>${esc(s.medical_allergy_notes || "None")}</td><td><button class="btn btn-sm" onclick="toggleStudentAttendance('${esc(s.id)}', '${s.attendance === "checked_in" ? "check_out" : "check_in"}')">${s.attendance === "checked_in" ? "Mark Checked Out" : "Mark Checked In"}</button></td></tr>`).join("")}
         </tbody></table>
       </div>
     `;
@@ -1027,41 +967,47 @@ async function renderSchool() {
 
   if (state.tab === "gate") {
     main.innerHTML = `
-      <div class="page-header"><div><h1 class="page-title">Gate Pickup PIN Verification</h1><p class="page-sub">Validates guardian 6-digit PINs against Parent Portal authorizations. Any mismatch blocks handover and alerts the parent.</p></div></div>
       ${localBannerHtml()}
       <div class="card">
+        <div class="card-title"><span>Gate Pickup PIN Verification Terminal (POST /api/school/pickup-gate/verify)</span></div>
+        <p style="font-size:13px;color:var(--muted);margin-top:0;">Validates 6-digit guardian PINs against Parent Portal authorizations. Any mismatch blocks handover and alerts the parent.</p>
         <form class="form-grid" onsubmit="verifyGatePin(event)">
-          <div>
-            <label>Select Student</label>
-            <select id="g-child">${students.map((s) => `<option value="${esc(s.id)}">${esc(s.display_name)} (${esc(s.id)})</option>`).join("")}</select>
-          </div>
-          <div><label>6-Digit Guardian PIN (Demo authorized PINs: 482910 or 739104)</label><input id="g-pin" placeholder="Enter 6-digit PIN" maxlength="6" required /></div>
+          <div><label>Select Student</label><select id="g-child">${students.map((s) => `<option value="${esc(s.id)}">${esc(s.display_name)} (${esc(s.id)})</option>`).join("")}</select></div>
+          <div><label>6-Digit Guardian PIN (Demo valid PINs: 482910 or 739104)</label><input id="g-pin" placeholder="Enter 6-digit PIN" maxlength="6" required /></div>
           <button class="btn btn-primary" type="submit">Verify Handover</button>
         </form>
-        <div id="g-out" style="margin-top:12px;font-size:13.5px;"></div>
+        <div id="g-out" style="margin-top:14px;font-size:14px;"></div>
       </div>
     `;
     return;
   }
 
   if (state.tab === "transport") {
-    main.innerHTML = `<div class="page-header"><div><h1 class="page-title">School Bus Fleet (AIS-140)</h1></div></div>${localBannerHtml()}<div class="card"><table><thead><tr><th>Route</th><th>Vehicle Reg</th><th>GPS Adapter</th></tr></thead><tbody>${demo.buses.map((b) => `<tr><td><strong>${esc(b.route_name)}</strong></td><td><code>${esc(b.vehicle_reg)}</code></td><td><span class="badge badge-amber">${esc(b.gps_adapter_status)}</span></td></tr>`).join("")}</tbody></table></div>`;
+    let buses = demo.buses;
+    if (!useLocal) { try { const d = await apiFetch("/api/school/transport"); if (d.buses) buses = d.buses; } catch { updateConnPill(false); } }
+    main.innerHTML = `${localBannerHtml()}<div class="card"><div class="card-title"><span>School Bus Corridor &amp; Crossing Greyspots</span><span class="badge badge-amber">AIS-140 Awaiting Credentials</span></div><div id="school-bus-map" class="map-box" style="height:280px;"></div></div><div class="card"><div class="card-title"><span>School Bus Fleet (AIS-140 NavIC+4G)</span></div><table><thead><tr><th>Route</th><th>Vehicle Reg</th><th>GPS Adapter</th></tr></thead><tbody>${buses.map((b) => `<tr><td><strong>${esc(b.route_name)}</strong></td><td><code>${esc(b.vehicle_reg)}</code></td><td><span class="badge badge-amber">${esc(b.gps_adapter_status)}</span></td></tr>`).join("")}</tbody></table></div>`;
+    if (window.LAYKModules) window.LAYKModules.renderSchoolBusCorridorMap("school-bus-map");
     return;
   }
 
   if (state.tab === "safeguarding") {
-    main.innerHTML = `<div class="page-header"><div><h1 class="page-title">School Safeguarding Case Queue</h1><p class="page-sub">Confidential access restricted to designated Safeguarding Officer.</p></div></div>${localBannerHtml()}<div class="card">${demo.safeguarding.map((c) => `<div style="padding:10px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px;"><div><strong>${esc(c.category)}</strong>: ${esc(c.description)} <span class="badge badge-amber">${esc(c.status)}</span></div>${c.status !== "resolved" ? `<button class="btn btn-sm" onclick="resolveSafeguarding('${esc(c.id)}')">Mark Resolved</button>` : ""}</div>`).join("") || "<p>No open cases.</p>"}</div>`;
+    let cases = demo.safeguarding;
+    if (!useLocal) { try { const d = await apiFetch("/api/school/safeguarding"); cases = d.cases || cases; } catch { updateConnPill(false); } }
+    main.innerHTML = `${localBannerHtml()}<div class="card"><div class="card-title"><span>School Safeguarding Case Queue</span></div>${cases.map((c) => `<div style="padding:10px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px;"><div><strong>${esc(c.category)}</strong>: ${esc(c.description)} <span class="badge badge-amber">${esc(c.status)}</span></div>${c.status !== "resolved" ? `<button class="btn btn-sm" onclick="resolveSafeguarding('${esc(c.id)}')">Mark Resolved</button>` : ""}</div>`).join("") || "<p>No open cases.</p>"}</div>`;
     return;
   }
 
-  main.innerHTML = `<div class="page-header"><div><h1 class="page-title">Immutable School Audit Trail</h1></div></div>${localBannerHtml()}<div class="card"><table><thead><tr><th>Action</th><th>Detail</th><th>Entry Hash</th></tr></thead><tbody>${demo.audit_logs.map((a) => `<tr><td><code>${esc(a.action)}</code></td><td>${esc(a.detail || "-")}</td><td><code>${esc(String(a.entry_hash || "").slice(0, 16))}...</code></td></tr>`).join("")}</tbody></table></div>`;
+  let logs = demo.audit_logs;
+  if (!useLocal) { try { const d = await apiFetch("/api/school/audit"); logs = d.audit_logs || logs; } catch { updateConnPill(false); } }
+  main.innerHTML = `${localBannerHtml()}<div class="card"><div class="card-title"><span>Immutable School Audit Trail</span></div><table><thead><tr><th>Action</th><th>Detail</th><th>Entry Hash</th></tr></thead><tbody>${logs.map((a) => `<tr><td><code>${esc(a.action)}</code></td><td>${esc(a.detail || "-")}</td><td><code>${esc(String(a.entry_hash || "").slice(0, 16))}...</code></td></tr>`).join("")}</tbody></table></div>`;
 }
 
-async function toggleStudentAttendance(id) {
+async function toggleStudentAttendance(id, eventType) {
+  if (!isLocalMode()) { try { await apiFetch("/api/school/attendance", { method: "POST", body: JSON.stringify({ child_id: id, event_type: eventType }) }); render(); return; } catch { updateConnPill(false); } }
   const demo = getDemoState();
   const s = demo.children.find((c) => c.id === id);
   if (s) {
-    s.attendance = s.attendance === "checked_in" ? "checked_out" : "checked_in";
+    s.attendance = eventType === "check_in" ? "checked_in" : "checked_out";
     s.current_status_text = s.attendance === "checked_in" ? "Checked In at School Campus" : "Checked Out with Verified Guardian";
     demo.audit_logs.unshift({ action: "ATTENDANCE_UPDATED", detail: `${s.display_name} -> ${s.attendance}`, entry_hash: await computeSha256Hex(`${id}:${s.attendance}:${Date.now()}`) });
     saveDemoState(demo);
@@ -1086,8 +1032,8 @@ async function verifyGatePin(ev) {
     try {
       const res = await apiFetch("/api/school/pickup-gate/verify", { method: "POST", body: JSON.stringify({ child_id: childId, entered_pin: enteredPin }) });
       out.innerHTML = res.approved
-        ? `<span class="badge badge-ok">Approved</span> Verified pickup person: <strong>${esc(res.matched_person)}</strong>`
-        : `<span class="badge badge-red">Blocked</span> Mismatch logged and parent alerted!`;
+        ? `<div class="pickup-pass" style="border-color:#16a34a;background:#dcfce7;"><div><span class="badge badge-ok">APPROVED</span> <strong>${esc(res.matched_person)}</strong> verified for handover.</div></div>`
+        : `<div class="pickup-pass" style="border-color:#e11d48;background:#ffe4e6;"><div><span class="badge badge-red">BLOCKED</span> PIN mismatch logged and parent alerted!</div></div>`;
       return;
     } catch { updateConnPill(false); }
   }
@@ -1098,13 +1044,13 @@ async function verifyGatePin(ev) {
     demo.pickup_events.unshift({ id: `pe_${Date.now().toString().slice(-5)}`, result: "APPROVED", matched_person: `${match.person_name} (${match.relation})`, child_id: childId, created_at: ts });
     demo.audit_logs.unshift({ action: "GATE_PICKUP_APPROVED", detail: `${match.person_name} verified for ${childId}`, entry_hash: await computeSha256Hex(`ok:${childId}:${ts}`) });
     saveDemoState(demo);
-    out.innerHTML = `<span class="badge badge-ok">Approved</span> Verified authorized guardian: <strong>${esc(match.person_name)}</strong> (${esc(match.relation)}).`;
+    out.innerHTML = `<div class="pickup-pass" style="border-color:#16a34a;background:#dcfce7;"><div><span class="badge badge-ok">APPROVED</span> Verified guardian: <strong>${esc(match.person_name)}</strong> (${esc(match.relation)})</div></div>`;
   } else {
     demo.pickup_events.unshift({ id: `pe_${Date.now().toString().slice(-5)}`, result: "MISMATCH_BLOCKED", matched_person: null, child_id: childId, created_at: ts });
     demo.ai_alerts.unshift({ id: `ai_${Date.now().toString().slice(-5)}`, title: "School Gate Pickup PIN Mismatch Blocked", detail: `Invalid PIN entered at school gate for ${childId} at ${ts}. Handover blocked.`, status: "open" });
     demo.audit_logs.unshift({ action: "GATE_PICKUP_MISMATCH_BLOCKED", detail: `Blocked invalid PIN for ${childId}`, entry_hash: await computeSha256Hex(`blk:${childId}:${ts}`) });
     saveDemoState(demo);
-    out.innerHTML = `<span class="badge badge-red">Blocked</span> Invalid PIN! Handover blocked, audit logged, and parent alerted.`;
+    out.innerHTML = `<div class="pickup-pass" style="border-color:#e11d48;background:#ffe4e6;"><div><span class="badge badge-red">BLOCKED</span> Invalid PIN! Handover blocked, audit logged, and parent alerted.</div></div>`;
   }
 }
 
@@ -1117,40 +1063,30 @@ async function render() {
     const pending = state.pendingSignup;
     const prePhone = pending ? pending.phone : "";
     const prePin = pending ? pending.pin : "";
-    const portalLabel = state.portal === "baby" ? "Baby & Infant Hub (Parent Sign In)" : `${state.portal} portal`;
+    const portalLabel = state.portal === "baby" ? "Baby & Infant Nursery Hub" : `${state.portal} portal`;
     main.innerHTML = `
-      <div class="page-header">
+      <div class="hero-banner">
         <div>
-          <h1 class="page-title">${pending ? "Complete Quick Sign-Up" : isSignup ? "Create Account & Set 4-Digit PIN" : "Sign In"} (${esc(portalLabel)})</h1>
-          <p class="page-sub">Simple 10-digit Indian mobile number + user-set 4-digit PIN.</p>
+          <h1 class="hero-title">${pending ? "Complete Quick Sign-Up" : isSignup ? "Create Account & Set 4-Digit PIN" : "Welcome to Look After Your Kids"}</h1>
+          <p class="hero-sub">Sign in to ${esc(portalLabel)} with your 10-digit mobile number &amp; 4-digit PIN, or launch the 1-Click Interactive Preview.</p>
         </div>
+        <button class="btn" style="background:#fff;color:var(--primary);" onclick="enterDemoPortal()">1-Click Preview ${esc(state.portal.toUpperCase())}</button>
       </div>
       <div class="card">
         <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
           <button type="button" class="btn btn-sm ${!isSignup ? "btn-primary" : ""}" onclick="setAuthMode('login')">Sign In</button>
           <button type="button" class="btn btn-sm ${isSignup ? "btn-primary" : ""}" onclick="setAuthMode('signup')">New User? Set 4-Digit PIN</button>
         </div>
-        ${pending ? `<div style="background:var(--accent-soft);border:1px solid var(--accent);padding:10px 12px;border-radius:10px;font-size:13px;margin-bottom:12px;">No account found for <strong>+91 ${esc(prePhone)}</strong>. We kept your mobile number and 4-digit PIN ready - just enter your name below to sign up and sign in right away.</div>` : ""}
+        ${pending ? `<div style="background:var(--accent-soft);border:1px solid var(--accent);padding:10px 12px;border-radius:12px;font-size:13px;margin-bottom:12px;">No account found for <strong>+91 ${esc(prePhone)}</strong>. We kept your mobile number and 4-digit PIN ready - just enter your name below to sign up and sign in right away.</div>` : ""}
         <form class="form-grid" onsubmit="doPhoneAuth(event)">
-          <div>
-            <label>Mobile Number (10 digits)</label>
-            <input id="l-phone" type="tel" inputmode="numeric" maxlength="14" value="${esc(prePhone)}" placeholder="9876543210" ${pending ? "readonly" : ""} required />
-          </div>
-          <div>
-            <label>4-Digit PIN</label>
-            <input id="l-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" value="${esc(prePin)}" placeholder="4 digits (e.g. 1234)" ${pending ? "readonly" : ""} required />
-          </div>
+          <div><label>Mobile Number (10 digits)</label><input id="l-phone" type="tel" inputmode="numeric" maxlength="14" value="${esc(prePhone)}" placeholder="9876543210" ${pending ? "readonly" : ""} required /></div>
+          <div><label>4-Digit PIN</label><input id="l-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" value="${esc(prePin)}" placeholder="4 digits (e.g. 1234)" ${pending ? "readonly" : ""} required /></div>
           ${isSignup ? `<div><label>Full Name</label><input id="l-name" type="text" placeholder="Enter your full name" autofocus required /></div>` : ""}
-          ${isSignup && !pending ? `
-          <div>
-            <label>Confirm 4-Digit PIN</label>
-            <input id="l-pin2" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="Re-enter 4-digit PIN" required />
-          </div>` : ""}
+          ${isSignup && !pending ? `<div><label>Confirm 4-Digit PIN</label><input id="l-pin2" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="Re-enter 4-digit PIN" required /></div>` : ""}
           <button class="btn btn-primary" type="submit">${pending ? "Complete Quick Sign-Up & Sign In" : isSignup ? "Create Account & Set PIN" : "Sign In with Mobile + PIN"}</button>
           ${pending ? `<button type="button" class="btn btn-sm" onclick="setAuthMode('login')">Use a Different Number</button>` : ""}
           <div id="l-err" style="color:var(--danger);font-size:13px;"></div>
         </form>
-        <p style="font-size:12px;color:var(--muted);margin-top:10px;">If your number is new, we automatically carry your details into quick sign-up.</p>
       </div>
     `;
     return;
