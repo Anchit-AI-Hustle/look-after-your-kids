@@ -1,8 +1,17 @@
+node_modules
+dist
+.wrangler
+.dev.vars
+test-results
+playwright-report
+e2e/shots
+*.log
+
+# the earlier version
 __pycache__/
 *.pyc
 backend/data/
 .venv/
-node_modules/
 .expo/
 .env
 .DS_Store
