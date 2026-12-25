@@ -158,6 +158,10 @@ describe('school day', () => {
     await w.client().fails(401, 'POST', '/integrations/vision-events', ev, { authorization: `Bearer ${key}` });
     expect((await w.client().ok('POST', '/integrations/vision-events', ev, { authorization: `Bearer ${vk}` })).raised).toBe(1); expect((await w.client().ok('POST', '/integrations/vision-events', ev, { authorization: `Bearer ${vk}` })).raised).toBe(0);
     expect((await s.lead.ok('GET', `${base}/alerts`))[0]).toMatchObject({ origin: 'model', status: 'new', title: 'Possible fall at Playground' }); await s.teacher.fails(403, 'GET', `${base}/alerts`);
+    // A real engine/v1 result carries more fields, road events and types added later. The fire in it must still get through.
+    const e = (type: string) => ({ type, label: type, severity: 'high', confidence: 0.8, startS: 1, endS: 2, bbox: null, trackIds: [], explanation: 'x'.repeat(900), evidenceTimeS: 1 }), mixed = { ...ev, sourceSha256: null, events: [e('congestion'), e('added_later'), e('constructor'), e('fire'), e('physical_altercation')] };
+    expect(await w.client().ok('POST', '/integrations/vision-events', mixed, { authorization: `Bearer ${vk}` })).toEqual({ raised: 2, ignored: 3 }); expect((await w.client().ok('POST', '/integrations/vision-events', mixed, { authorization: `Bearer ${vk}` })).raised).toBe(0);
+    const seen = await s.lead.ok('GET', `${base}/alerts`); expect(seen.map((a: any) => a.rule)).toEqual(expect.arrayContaining(['fire', 'physical_altercation'])); expect(seen.find((a: any) => a.rule === 'physical_altercation').detail).toContain('do not rely on it');
     w.env.VISION_EVENTS = 'off'; expect((await w.client().fails(403, 'POST', '/integrations/vision-events', ev, { authorization: `Bearer ${vk}` })).code).toBe('feature_off');
   });
   it('an unverified school cannot be joined, and a platform admin needs two-step sign-in to verify it', async () => {

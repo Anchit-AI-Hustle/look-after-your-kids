@@ -266,16 +266,18 @@ route('POST', '/schools/:schoolId/vision-key', { school: ADMIN }, 'Make a key fo
 });
 /** Accepts events only, never footage, from the shared engine ("engine/v1"). They carry no identity and go to safeguarding leads to check. */
 route('POST', '/integrations/vision-events', 'machine', 'An authorised camera’s analysis software reports possible events (Authorization: Bearer key)',
-  z.object({ contract: z.literal('engine/v1'), engineVersion: z.string().max(40), camera: z.string().trim().min(1).max(60), observedAt: z.int(), sourceSha256: z.string().regex(/^[0-9a-f]{64}$/),
-    events: z.array(z.object({ type: z.enum(['fall_suspected', 'physical_altercation', 'fire', 'smoke', 'zone_intrusion', 'distress_audio']), confidence: z.number().min(0).max(1), startS: z.number().min(0), endS: z.number().min(0), explanation: z.string().max(400) })).max(20) }), async (x) => {
+  z.object({ contract: z.literal('engine/v1'), engineVersion: z.string().max(40), camera: z.string().trim().min(1).max(60), observedAt: z.int(), sourceSha256: z.string().regex(/^[0-9a-f]{64}$/).nullable(),
+    events: z.array(z.object({ type: z.string().max(60), confidence: z.number().min(0).max(1), startS: z.number().min(0), endS: z.number().min(0), explanation: z.string().transform((t) => t.slice(0, 400)) })).max(200) }), async (x) => {
     if (x.env.VISION_EVENTS !== 'on') throw featureOff('Camera event review');
     const s = x.db.get("SELECT id FROM schools WHERE vision_mac = ? AND status = 'verified'", await x.vault.mac('vision', bearer(x)));
     if (!s) throw new Fail(401, 'bad_key', 'Unknown key.');
     const T: Record<string, string> = { fall_suspected: 'Possible fall', physical_altercation: 'Possible physical confrontation', fire: 'Possible fire', smoke: 'Possible smoke', zone_intrusion: 'Someone entered a marked area', distress_audio: 'Possible call for help' };
+    // The contract may add event types, and road events mean nothing here. Skip those, but never lose the fire alert beside them.
+    const known = x.body.events.filter((e) => Object.hasOwn(T, e.type)), source = x.body.sourceSha256 ?? `${x.body.camera}:${x.body.observedAt}`;
     let raised = 0;
-    for (const e of x.body.events) raised += +raise(x.db, x.now, { school: s.id, origin: 'model', rule: e.type, severity: 'attention', title: `${T[e.type]} at ${x.body.camera}`, detail: `Software thinks it may have seen this. Please check in person. ${e.explanation}`,
-      evidence: { confidence: e.confidence, camera: x.body.camera, observed_at: x.body.observedAt, seconds: [e.startS, e.endS], source_sha256: x.body.sourceSha256, engine: x.body.engineVersion }, dedupe: `vision:${s.id}:${x.body.sourceSha256}:${e.type}:${Math.round(e.startS)}`, to: staffOf(x.db, s.id, 'safeguarding'), link: `/school/${s.id}/emergency` });
-    return { raised };
+    for (const e of known) raised += +raise(x.db, x.now, { school: s.id, origin: 'model', rule: e.type, severity: 'attention', title: `${T[e.type]} at ${x.body.camera}`, detail: `Software thinks it may have seen this. Please check in person.${e.type === 'physical_altercation' ? ' It often misses fights and can mistake play for one, so do not rely on it.' : ''} ${e.explanation}`,
+      evidence: { confidence: e.confidence, camera: x.body.camera, observed_at: x.body.observedAt, seconds: [e.startS, e.endS], source_sha256: x.body.sourceSha256, engine: x.body.engineVersion }, dedupe: `vision:${s.id}:${source}:${e.type}:${Math.round(e.startS)}`, to: staffOf(x.db, s.id, 'safeguarding'), link: `/school/${s.id}/emergency` });
+    return { raised, ignored: x.body.events.length - known.length };
   });
 route('GET', '/schools/:schoolId/alerts', { school: ['admin', 'safeguarding'] }, 'Alerts for the school', (x) => x.db.all('SELECT id, origin, rule, severity, title, detail, evidence, status, created_at, child_id IS NULL ours FROM alerts WHERE school_id = ?1 AND (child_id IS NULL OR child_id IN (SELECT child_id FROM enrolments WHERE school_id = ?1 AND status = \'active\')) ORDER BY created_at DESC LIMIT 100', x.p.schoolId).map((a) => ({ ...a, evidence: JSON.parse(a.evidence) })));
 route('POST', '/schools/:schoolId/alerts/:id', { school: ['admin', 'safeguarding'] }, 'Mark a school alert as real or not', z.object({ status: z.enum(['confirmed', 'dismissed']) }), (x) => {

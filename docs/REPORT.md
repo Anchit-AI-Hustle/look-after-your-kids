@@ -14,8 +14,8 @@ Labels: **COMPLETED AND VERIFIED**, **IMPLEMENTED BUT NOT FULLY VALIDATED**, **P
 | 4 | Backend | **COMPLETED AND VERIFIED.** 129 routes, each with a declared access rule |
 | 5 | Database | **COMPLETED AND VERIFIED** locally. SQLite in a Durable Object, 3 migrations. No restore from backup has been rehearsed |
 | 6 | AI models | None. Alerts come from written rules that show their reason |
-| 7 | AI evaluation | Not applicable: there is no model to measure, so no accuracy is claimed |
-| 8 | Integrations | Camera events: **IMPLEMENTED BUT NOT FULLY VALIDATED**, tested with made-up signed events, off. Bus GPS: **BLOCKED**, needs a provider. SMS, calls, email, push: not built |
+| 7 | AI evaluation | None done here, because no model runs here. The shared engine's own figures, not measured on children, are in `ARCHITECTURE.md` |
+| 8 | Integrations | Camera events: **IMPLEMENTED BUT NOT FULLY VALIDATED**, tested with made-up events in the shared engine's format, off. Bus GPS: **BLOCKED**, needs a provider. SMS, calls, email, push: not built |
 | 9 | Security | **IMPLEMENTED BUT NOT FULLY VALIDATED.** Every route is called as every kind of person in the tests. No outside penetration test |
 | 10 | Privacy | **PARTIALLY IMPLEMENTED.** Encryption, consent, retention, export and erasure work. Verified parental consent and a legal review are missing |
 | 11 | Tests | **COMPLETED AND VERIFIED.** Results below |
