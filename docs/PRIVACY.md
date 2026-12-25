@@ -14,7 +14,7 @@ This describes what the software does. It is not legal advice. Have the Digital 
 
 # After a suspected breach
 
-1. **Stop it.** Set the affected switch in `wrangler.jsonc` to `off` and deploy. To end every session and make all codes useless, replace `APP_KEY`, but export first: encrypted fields cannot be read afterwards.
+1. **Stop it.** Set the affected switch in `app/wrangler.jsonc` to `off` and deploy. To end every session and make all codes useless, replace `APP_KEY`, but export first: encrypted fields cannot be read afterwards.
 2. **Keep evidence.** Save the Worker logs and the audit table. Do not delete anything.
 3. **Work out who.** The audit table records who opened which child's record, and when.
 4. **Tell people.** Inform affected guardians and the Data Protection Board of India without delay. The Rules set a detailed report within 72 hours. Confirm the current wording with counsel. CERT-In also requires certain incidents to be reported within 6 hours.

@@ -7,7 +7,7 @@
   "durable_objects": { "bindings": [{ "name": "STORE", "class_name": "Store" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Store"] }],
   "routes": [{ "pattern": "look-after-your-kids.anchit-tandon.com", "custom_domain": true }],
-  // Each switch needs the owner's approval before it is turned "on". See docs/ACCESS.md.
+  // Each switch needs the owner's approval before it is turned "on". See ../docs/ACCESS.md.
   "vars": { "LIVE_LOCATION": "off", "EVIDENCE_UPLOADS": "off", "VISION_EVENTS": "off" },
   "observability": { "enabled": true }
 }

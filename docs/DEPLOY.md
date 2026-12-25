@@ -3,6 +3,7 @@
 Needs a Cloudflare login with access to the domain. It fits the free plan.
 
 ```sh
+cd app
 npm ci
 npm run build
 npx wrangler deploy

@@ -26,6 +26,7 @@ It is separate from Make India Safe: its own code, database, accounts and rules.
 Needs Node 22 or later.
 
 ```sh
+cd app
 npm ci
 cp .dev.vars.example .dev.vars
 npm run dev        # http://localhost:8787
@@ -37,7 +38,7 @@ To sign up locally use the access code `LOCAL-ONLY`. All names in the tests are 
 
 ## The earlier version in this repository
 
-`backend/` (FastAPI), `web/`, `mobile/` (Expo), `tests/` and `render.yaml` are an earlier, separate version of this product, kept as reference. They share no code or data with the app described above, which lives in `worker/`, `src/`, `public/`, `test/` and `e2e/`. Do not use the earlier version with real families without a security review. How to run it:
+`backend/` (FastAPI), `web/`, `mobile/` (Expo), `tests/` and `render.yaml` are an earlier, separate version of this product, kept as reference. They share no code or data with the app described above, which lives in `app/`. Do not use the earlier version with real families without a security review. How to run it:
 
 ```sh
 cd backend

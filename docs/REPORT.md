@@ -53,7 +53,7 @@ Labels: **COMPLETED AND VERIFIED**, **IMPLEMENTED BUT NOT FULLY VALIDATED**, **P
 
 Production speed is not measured. A person using a screen reader has not tried it.
 
-An independent review found 34 faults before release. The server-side fixes are tested in `test/review.test.ts`; the ones in the child's app are covered in `e2e/app.spec.ts`.
+An independent review found 34 faults before release. The server-side fixes are tested in `app/test/review.test.ts`; the ones in the child's app are covered in `app/e2e/app.spec.ts`.
 
 ## Before real families use it
 

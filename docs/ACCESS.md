@@ -17,7 +17,7 @@ Someone without access gets the same "not found" answer as for something that do
 
 # What is switched off
 
-These three settings are in `wrangler.jsonc`. Each needs the owner's approval and a legal check first.
+These three settings are in `app/wrangler.jsonc`. Each needs the owner's approval and a legal check first.
 
 | Setting | What turning it on does |
 | --- | --- |
