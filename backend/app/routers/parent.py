@@ -6,8 +6,11 @@ from typing import Dict
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from pydantic import BaseModel, Field
+
 from ..adapters import EXTERNAL_ADAPTERS
 from ..auth import require_roles
+from ..child_need_predictor import predict_child_needs, run_local_edge_nursery_scenario
 from ..db import append_audit, get_connection, utc_now
 from ..schemas import (
     AlertActionRequest,
@@ -185,6 +188,105 @@ def log_baby_event(body: BabyRoutineLogRequest, user: Dict = Depends(parent_only
             )
         conn.commit()
         return {"id": lid, "logged_at": now}
+    finally:
+        conn.close()
+
+
+class NeedFeedbackRequest(BaseModel):
+    confirmed_need: str = Field(pattern="^(hungry|sleepy|diaper_check|room_comfort|settled|false_alarm)$")
+    was_helpful: bool = True
+    note: str = Field(default="", max_length=240)
+
+
+class EdgeSimulateRequest(BaseModel):
+    scenario: str = Field(default="cry_and_warm_room", pattern="^(crib_exit_motion|cry_and_warm_room|settled_sleep)$")
+
+
+@router.get("/baby/{child_id}/need-assessment")
+def get_child_need_assessment(child_id: str, user: Dict = Depends(parent_only)):
+    conn = get_connection()
+    try:
+        child = _verify_child_in_family(conn, child_id, user["family_id"])
+        logs = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT * FROM baby_routine_logs WHERE family_id = ? AND child_id = ? ORDER BY logged_at DESC LIMIT 30",
+                (user["family_id"], child_id),
+            ).fetchall()
+        ]
+        fb = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT * FROM parent_need_feedback WHERE family_id = ? AND child_id = ? ORDER BY created_at DESC LIMIT 30",
+                (user["family_id"], child_id),
+            ).fetchall()
+        ]
+        return predict_child_needs(age_band=child["age_band"], routine_logs=logs, feedback_rows=fb)
+    finally:
+        conn.close()
+
+
+@router.post("/baby/{child_id}/edge-simulate")
+def simulate_local_edge_nursery(child_id: str, body: EdgeSimulateRequest, user: Dict = Depends(parent_only)):
+    conn = get_connection()
+    try:
+        child = _verify_child_in_family(conn, child_id, user["family_id"])
+        edge_result = run_local_edge_nursery_scenario(body.scenario)
+        logs = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT * FROM baby_routine_logs WHERE family_id = ? AND child_id = ? ORDER BY logged_at DESC LIMIT 30",
+                (user["family_id"], child_id),
+            ).fetchall()
+        ]
+        fb = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT * FROM parent_need_feedback WHERE family_id = ? AND child_id = ? ORDER BY created_at DESC LIMIT 30",
+                (user["family_id"], child_id),
+            ).fetchall()
+        ]
+        audio_rms = 0.68 if body.scenario == "cry_and_warm_room" else (0.22 if body.scenario == "crib_exit_motion" else 0.05)
+        temp_c = 29.4 if body.scenario == "cry_and_warm_room" else 23.0
+        hum = 71.0 if body.scenario == "cry_and_warm_room" else 48.0
+        assessment = predict_child_needs(
+            age_band=child["age_band"],
+            routine_logs=logs,
+            feedback_rows=fb,
+            latest_audio_rms=audio_rms,
+            room_temp_c=temp_c,
+            room_humidity_pct=hum,
+        )
+        return {"scenario": body.scenario, "edge_result": edge_result, "need_assessment": assessment}
+    finally:
+        conn.close()
+
+
+@router.post("/baby/{child_id}/need-feedback", status_code=201)
+def record_parent_need_feedback(child_id: str, body: NeedFeedbackRequest, user: Dict = Depends(parent_only)):
+    conn = get_connection()
+    try:
+        _verify_child_in_family(conn, child_id, user["family_id"])
+        fid = f"fb_{uuid.uuid4().hex[:10]}"
+        now = utc_now()
+        conn.execute(
+            """
+            INSERT INTO parent_need_feedback (id, family_id, child_id, confirmed_need, was_helpful, note, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (fid, user["family_id"], child_id, body.confirmed_need, 1 if body.was_helpful else 0, body.note, now),
+        )
+        append_audit(
+            conn,
+            user["sub"],
+            user["role"],
+            "record_need_feedback",
+            child_id,
+            {"confirmed_need": body.confirmed_need, "was_helpful": body.was_helpful},
+            family_id=user["family_id"],
+        )
+        conn.commit()
+        return {"id": fid, "confirmed_need": body.confirmed_need, "was_helpful": body.was_helpful, "created_at": now}
     finally:
         conn.close()
 

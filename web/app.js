@@ -31,6 +31,7 @@ const TABS = {
   ],
   baby: [
     { id: "nursery", label: "Local-Edge Nursery Monitor" },
+    { id: "ai-coach", label: "AI Need Predictor & Coach" },
     { id: "timeline", label: "Feeding / Diaper / Nap Log" },
     { id: "profiles", label: "Infant Profile & Consent" },
   ],
@@ -907,6 +908,65 @@ async function renderBabyPortal() {
     return;
   }
 
+  if (state.tab === "ai-coach") {
+    let assessment = {
+      primary_need: "hungry",
+      primary_summary: "Sign in as a parent to compute live personalized routine predictions.",
+      confidence: 0.62,
+      ranked_needs: [
+        { need: "hungry", label: "Likely Hungry / Approaching Feed Window", likelihood: 0.62, reason: "Based on typical 3.0 hr infant feeding cadence." },
+        { need: "sleepy", label: "Likely Sleepy / Nap Wind-Down Window", likelihood: 0.44, reason: "Approaching typical wake window." },
+      ],
+      parent_coaching_steps: [
+        "Check early hunger cues before crying escalates.",
+        "Confirm actual need below to train your child's personalized routine model.",
+      ],
+      personalization: { feedback_samples: 0, helpful_rate: null, age_band: baby.age_band },
+      medical_disclaimer: "Non-medical probabilistic routine guidance only. Always observe your child directly.",
+    };
+    if (!useLocal) {
+      try { assessment = await apiFetch(`/api/parent/baby/${encodeURIComponent(baby.id)}/need-assessment`); } catch { updateConnPill(false); }
+    }
+    main.innerHTML = `
+      ${localBannerHtml()}
+      <div class="card">
+        <div class="card-title"><span>AI Routine &amp; Need Predictor (${esc(baby.display_name)})</span><span class="badge badge-info">${esc(assessment.primary_need.toUpperCase())} (${Math.round((assessment.confidence || 0) * 100)}%)</span></div>
+        <p style="margin:0 0 10px;"><strong>${esc(assessment.primary_summary)}</strong></p>
+        <div style="font-size:12px;opacity:0.8;margin-bottom:12px;">${esc(assessment.medical_disclaimer)}</div>
+        <table><thead><tr><th>Routine Need</th><th>Likelihood</th><th>Observable Basis</th></tr></thead>
+        <tbody>${(assessment.ranked_needs || []).map((n) => `<tr><td><strong>${esc(n.label)}</strong></td><td>${Math.round(n.likelihood * 100)}%</td><td>${esc(n.reason)}</td></tr>`).join("")}</tbody></table>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title"><span>Parent Coaching &amp; Habit Training Steps</span></div>
+          <ul style="margin:0;padding-left:18px;font-size:13px;">${(assessment.parent_coaching_steps || []).map((s) => `<li style="margin-bottom:6px;">${esc(s)}</li>`).join("")}</ul>
+          <div style="margin-top:12px;font-size:12px;"><strong>Confirm Actual Need (Personalizes Cadence):</strong></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+            <button class="btn btn-primary btn-sm" onclick="submitParentNeedFeedback('${esc(baby.id)}','hungry')">Confirm Hungry</button>
+            <button class="btn btn-sm" onclick="submitParentNeedFeedback('${esc(baby.id)}','sleepy')">Confirm Sleepy</button>
+            <button class="btn btn-sm" onclick="submitParentNeedFeedback('${esc(baby.id)}','diaper_check')">Confirm Diaper</button>
+            <button class="btn btn-sm" onclick="submitParentNeedFeedback('${esc(baby.id)}','room_comfort')">Confirm Room Temp</button>
+            <button class="btn btn-sm" onclick="submitParentNeedFeedback('${esc(baby.id)}','false_alarm')">False Alarm</button>
+          </div>
+          <div id="need-fb-status" style="margin-top:8px;font-size:12px;">Feedback samples logged: ${assessment.personalization?.feedback_samples || 0}</div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span>Local-Edge Nursery Cue Simulator (0 KB Cloud Upload)</span></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <select id="edge-sim-scenario">
+              <option value="cry_and_warm_room">Cry Audio + Warm Nursery (29.4 C)</option>
+              <option value="crib_exit_motion">Crib-Boundary Motion Cue</option>
+              <option value="settled_sleep">Settled Quiet Sleep</option>
+            </select>
+            <button class="btn btn-primary btn-sm" onclick="runEdgeNurserySim('${esc(baby.id)}')">Run Local-Edge OpenCV</button>
+          </div>
+          <pre id="edge-sim-out" style="margin-top:10px;font-size:11.5px;overflow:auto;">Runs real local-edge OpenCV + audio energy thresholds without uploading raw media.</pre>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
   if (state.tab === "timeline") {
     main.innerHTML = `
       ${localBannerHtml()}
@@ -1340,6 +1400,37 @@ async function render() {
     else await renderSchool();
   } catch (e) {
     main.innerHTML = `<div class="card">${esc(e.message)}</div>`;
+  }
+}
+
+async function submitParentNeedFeedback(childId, confirmedNeed) {
+  const el = document.getElementById("need-fb-status");
+  if (el) el.textContent = "Saving parent confirmation...";
+  try {
+    const res = await apiFetch(`/api/parent/baby/${encodeURIComponent(childId)}/need-feedback`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ confirmed_need: confirmedNeed, was_helpful: confirmedNeed !== "false_alarm" }),
+    });
+    if (el) el.textContent = `Confirmed '${res.confirmed_need}' saved (${res.id}). Personalizing routine cadence.`;
+  } catch (e) {
+    if (el) el.textContent = "Sign in as a parent to save routine personalization feedback: " + e.message;
+  }
+}
+
+async function runEdgeNurserySim(childId) {
+  const out = document.getElementById("edge-sim-out");
+  const scenario = document.getElementById("edge-sim-scenario")?.value || "cry_and_warm_room";
+  if (out) out.textContent = "Running local-edge OpenCV nursery cue check...";
+  try {
+    const res = await apiFetch(`/api/parent/baby/${encodeURIComponent(childId)}/edge-simulate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ scenario }),
+    });
+    if (out) out.textContent = JSON.stringify(res, null, 2);
+  } catch (e) {
+    if (out) out.textContent = "Sign in as a parent to run live local-edge simulation: " + e.message;
   }
 }
 
