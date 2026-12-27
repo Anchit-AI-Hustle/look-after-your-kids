@@ -1,0 +1,1 @@
+{ "name": "Look After Your Kids", "short_name": "Look After", "start_url": "/", "display": "standalone", "background_color": "#F4F6F9", "theme_color": "#17233C", "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }] }
