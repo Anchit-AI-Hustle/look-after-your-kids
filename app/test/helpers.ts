@@ -28,10 +28,11 @@ export class World {
   db = memoryDb();
   app!: ReturnType<typeof createApp>;
   env: Env = { APP_KEY: 'ab'.repeat(32), SIGNUP_CODE: 'TEST-CODE', ADMIN_CODE: 'admin-secret', LIVE_LOCATION: 'on', EVIDENCE_UPLOADS: 'on', VISION_EVENTS: 'on' };
+  net: (url: string, init: RequestInit) => Promise<Response> = async () => { throw new Error('tests must not reach the internet'); };
   static async make(env: Partial<Env> = {}) {
     const w = new World(); Object.assign(w.env, env);
     migrate(w.db, migrations);
-    w.app = createApp({ db: w.db, vault: await Vault.open(w.env.APP_KEY), env: w.env, now: () => w.now });
+    w.app = createApp({ db: w.db, vault: await Vault.open(w.env.APP_KEY), env: w.env, now: () => w.now, net: (u, i) => w.net(u, i) });
     return w;
   }
   wait(min: number) { this.now += min * 60000; sweep(this.db, this.now, this.env.LIVE_LOCATION === 'on'); }

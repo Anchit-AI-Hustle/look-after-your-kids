@@ -1,3 +1,11 @@
+/** General comfort tips for the daily care card. Not medical advice. */
+export const careTips: Record<string, string[]> = {
+  meal: ['Small signs come before crying: sucking a fist, turning to you, restlessness.', 'Offer food calmly and let them stop when they have had enough.', 'Note it here, so the next time is a better guess.'],
+  water: ['Offer a few sips often, more on hot days and after play.', 'Babies under 6 months usually need only milk. Ask your doctor.'],
+  sleep: ['Dim the lights and put screens away 15 minutes before.', 'Keep the same short order each time: wash, story, bed.', 'Lay a baby on their back in a clear, flat cot.'],
+  nappy: ['Check before a feed or a nap, so they settle better.', 'Check the room too: feel the neck or chest, not the hands, to tell if they are too warm.'],
+  medicine: ['Read the label and measure with the tool that came with it.', 'Look at “Earlier notes” first, so nobody gives it twice.'],
+};
 export interface Lesson { id: string; title: string; from: number; points: string[]; ask: string; options: string[]; right: number; why: string }
 /** Written for this product. Ages are the youngest we suggest. */
 export const lessons: Lesson[] = [

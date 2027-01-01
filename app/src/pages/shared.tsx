@@ -50,6 +50,22 @@ export function AlertList({ of, review }: { of: { data?: any[]; error?: ApiError
   </li>)}</ul> : <Empty>No alerts.</Empty>}</Load>;
 }
 
+const supported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const dropPush = async () => { try { await (await (await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription())?.unsubscribe(); } catch { /* the server has forgotten it already */ } };
+function PhoneAlerts() {
+  const r = useLoad<{ on: boolean; key: string }>('/account/push');
+  const turnOn = async () => {
+    if (await Notification.requestPermission() !== 'granted') throw new Error('Your browser is blocking alerts for this site. Allow notifications in its settings, then try again.');
+    const reg = await navigator.serviceWorker.ready, old = await reg.pushManager.getSubscription(); if (old) await old.unsubscribe();
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: r.data!.key });
+    await api('POST', '/account/push', { endpoint: sub.endpoint }); await r.reload();
+  };
+  return <Card title="Alerts when the app is closed" action={r.data && <Tag tone={r.data.on ? 'green' : 'amber'}>{r.data.on ? 'On' : 'Off'}</Tag>} note="This device rings for an SOS and other urgent news. The alert never shows a name or a reason, because others may see your screen. It can arrive late or not at all without a signal, so agree a phone number with your child too.">
+    {!supported() ? <p>On an iPhone or iPad, first open the Share menu and choose “Add to Home Screen”. Then open the app from there and come back to this page. Other browsers: this one cannot do it.</p>
+      : r.data && <div className="row">{r.data.on ? <><Act done="Sent. It should arrive in a few seconds" run={() => api('POST', '/account/push/test', {})}>Send a test alert</Act><Act className="btn quiet" run={async () => { await api('DELETE', '/account/push'); await dropPush(); await r.reload(); }}>Turn off alerts</Act></> : <Act className="btn primary" run={turnOn}>Turn on alerts</Act>}</div>}
+  </Card>;
+}
+
 export function Settings() {
   const { me, refresh } = useMe(), acc = useLoad('/account'), [mfa, setMfa] = useState<{ secret: string; uri: string } | null>(null), [codes, setCodes] = useState<string[] | null>(null);
   const key = async (pw: string) => stretch(acc.data.email, pw);
@@ -59,10 +75,11 @@ export function Settings() {
       {d.mfa ? <Form submit="Turn off" fields={[{ name: 'pw', label: 'Your password', type: 'password', auto: 'current-password' }]} onSubmit={async (v) => { await api('POST', '/account/mfa/off', { key: await key(v.pw) }); await acc.reload(); await refresh(); }} />
         : mfa ? <><p>In your authenticator app, add an account and choose “enter a setup key”. Type this key:</p><output className="secret">{mfa.secret.match(/.{1,4}/g)!.join(' ')}</output><p><a href={mfa.uri}>Or open it in an app on this phone</a></p><Form submit="Turn on" fields={[{ name: 'otp', label: '6-digit code from the app', auto: 'one-time-code' }]} done="Two-step sign-in is on" onSubmit={async (v) => { await api('POST', '/account/mfa/confirm', v); setMfa(null); await acc.reload(); await refresh(); }} /></>
         : <Form submit="Set up" fields={[{ name: 'pw', label: 'Your password', type: 'password', auto: 'current-password' }]} onSubmit={async (v) => setMfa(await api('POST', '/account/mfa/start', { key: await key(v.pw) }))} />}</Card>
+    {me.features.outsideAlerts && <PhoneAlerts />}
     <Card title="Recovery codes" note={`${d.recoveryLeft} of 8 left. Making new ones cancels the old ones.`}><Form submit="Make new codes" fields={[{ name: 'pw', label: 'Your password', type: 'password', auto: 'current-password' }]} onSubmit={async (v) => setCodes((await api('POST', '/account/recovery', { key: await key(v.pw) })).recovery)} /></Card>
     <Card title="Change your password" note="Every other device is signed out."><Form submit="Change password" done="Your password is changed" fields={[{ name: 'pw', label: 'Your password now', type: 'password', auto: 'current-password' }, { name: 'next', label: 'New password', type: 'password', auto: 'new-password', hint: 'At least 10 characters.' }]} onSubmit={async (v) => { await api('POST', '/account/password', { key: await key(v.pw), newKey: await key(v.next) }); await acc.reload(); }} /></Card>
     <Card title="Where you are signed in"><ul className="list">{d.sessions.map((s: any) => <li key={s.id}><div><b>{s.label}</b><br /><span>Last used {ago(s.seen_at)}</span></div>{s.current ? <Tag tone="blue">This device</Tag> : <Act className="btn small" run={async () => { await api('DELETE', `/account/sessions/${s.id}`); await acc.reload(); }}>Sign out</Act>}</li>)}</ul></Card>
-    <Card title="Account"><p>Signed in as {me.actor?.name}, {d.email}.</p><div className="row"><Act run={async () => { await api('POST', '/auth/logout'); await refresh(); }}>Sign out</Act><Link className="btn quiet" to="/register-school">Register a school</Link><Link className="btn quiet" to="/platform">Admin panel</Link></div>
+    <Card title="Account"><p>Signed in as {me.actor?.name}, {d.email}.</p><div className="row"><Act run={async () => { await api('POST', '/auth/logout'); await dropPush(); await refresh(); }}>Sign out</Act><Link className="btn quiet" to="/register-school">Register a school</Link><Link className="btn quiet" to="/platform">Admin panel</Link></div>
       <details><summary>Delete my account</summary><div className="stack"><p>This cannot be undone. If you set up a family that still has children in it, hand it over or erase their records first.</p><Form submit="Delete my account" fields={[{ name: 'pw', label: 'Your password', type: 'password', auto: 'current-password' }]} onSubmit={async (v) => { await api('POST', '/account/delete', { key: await key(v.pw) }); await refresh(); }} /></div></details></Card>
   </>}</Load></Page>;
 }

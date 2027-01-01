@@ -256,6 +256,10 @@ export function sweep(db: Db0, now: number, liveLocation: boolean) {
       else if (now - j.moved_at > 10 * MINUTE) raise(db, now, { child: j.child_id, rule: 'long_stop', severity: 'attention', title: `${j.child_name} has stopped for a while`, detail: 'In the same place for 10 minutes during the trip.', evidence: { since: j.moved_at }, dedupe: `stop:${j.id}:${j.moved_at}`, to, link });
     }
   });
+  each('room', db.all('SELECT r.*, c.name FROM room_watch r JOIN children c ON c.id = r.child_id WHERE r.seen_at <= ?', now - 3 * MINUTE), (r) => {
+    db.run('DELETE FROM room_watch WHERE child_id = ?', r.child_id);
+    notify(db, now, [...guardiansOf(db, r.child_id), ...caregiversOf(db, r.child_id, now)], { child: r.child_id, urgent: true, title: `The room listener stopped: ${r.room}`, body: `The spare phone near ${r.name} has gone quiet. Please look in, then start it again.`, link: `/children/${r.child_id}` });
+  });
   each('bus', db.all("SELECT t.*, r.name route_name, r.school_id FROM trips t JOIN routes r ON r.id = t.route_id JOIN schools s ON s.id = r.school_id WHERE t.status = 'running' AND s.status = 'verified'"), (t) => {
     if (now - t.started_at >= 30 * MINUTE) for (const c of unmarked(db, t)) notMarked(db, now, t, c);
     if (now - t.started_at >= 3 * HOUR) {
@@ -288,6 +292,7 @@ export function sweep(db: Db0, now: number, liveLocation: boolean) {
   old('care', 'DELETE FROM care_logs WHERE at < ?', now - YEAR);
   old('audit', 'DELETE FROM audit WHERE at < ?', now - 2 * YEAR);
   old('attempts', 'DELETE FROM attempts WHERE at < ?', now - DAY); // the longest limit counts over a day
+  old('places', 'DELETE FROM places WHERE at < ?', now - 30 * DAY);
   old('codes', 'DELETE FROM codes WHERE expires_at < ? OR used_at IS NOT NULL', now);
   old('sessions', 'DELETE FROM sessions WHERE expires_at < ?', now);
 }
@@ -309,7 +314,7 @@ export function nextWake(db: Db0, now: number) {
   const soonest = (sql: string) => db.get<{ t: number | null }>(sql)!.t ?? Infinity;
   const live = db.get("SELECT 1 x FROM journeys WHERE status = 'active'") ? MINUTE : db.get("SELECT 1 x FROM trips WHERE status = 'running'") ? 5 * MINUTE : Infinity;
   const buses = [...dueRoutes(db, now), ...dueRoutes(db, now, 1)].map((r) => r.due).filter((t) => t > now);
-  return Math.max(now + 1000, Math.min(soonest("SELECT min(escalate_at) t FROM incidents WHERE status != 'resolved'"), soonest("SELECT min(remind_at) t FROM reports WHERE danger_now = 1 AND status = 'new'"), now + live, ...buses, now + 6 * HOUR));
+  return Math.max(now + 1000, Math.min(soonest("SELECT min(escalate_at) t FROM incidents WHERE status != 'resolved'"), soonest("SELECT min(remind_at) t FROM reports WHERE danger_now = 1 AND status = 'new'"), soonest('SELECT min(seen_at) t FROM room_watch') + 3 * MINUTE, now + live, ...buses, now + 6 * HOUR));
 }
 /** Off if the family switched it off, or took back their agreement to it. */
 export const wellbeingOn = (x: Ctx) => prefsOf(x.child).wellbeing && x.db.get("SELECT granted FROM consents WHERE child_id = ? AND purpose = 'wellbeing' ORDER BY at DESC, rowid DESC LIMIT 1", x.child.id)?.granted !== 0;

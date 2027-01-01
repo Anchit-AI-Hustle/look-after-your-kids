@@ -20,3 +20,9 @@ This describes what the software does. It is not legal advice. Have the Digital 
 4. **Tell people.** Inform affected guardians and the Data Protection Board of India without delay. The Rules set a detailed report within 72 hours. Confirm the current wording with counsel. CERT-In also requires certain incidents to be reported within 6 hours.
 5. **If a child may be in danger, call 112 first.**
 6. Fix the cause, add a test that would have caught it, write down what happened.
+
+## Phone alerts, place search and the room listener
+
+- A phone's alert address is kept only while that phone is signed in. Alerts carry no text.
+- Place searches are kept for 30 days as an answer with a scrambled label, tied to no person, so the same search is not sent twice.
+- The room listener keeps its room name and start time while it runs. Its "loud sound" and "movement" notices are kept like other safety alerts. Sound and pictures never leave the phone.

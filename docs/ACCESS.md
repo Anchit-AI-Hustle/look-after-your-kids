@@ -24,5 +24,8 @@ These three settings are in `app/wrangler.jsonc`. Each needs the owner's approva
 | `LIVE_LOCATION` | Children's phones may send position during a trip or SOS, if a guardian consented. Kept 7 days. The child's phone always shows that it is on |
 | `EVIDENCE_UPLOADS` | Pictures and files can be added to reports. Stored encrypted |
 | `VISION_EVENTS` | A verified school's authorised cameras may send events, never pictures |
+| `PHONE_ALERTS` | Urgent news rings on a phone when the app is closed, if that person turned it on there. The message is empty. Google, Apple, Mozilla or Microsoft carries it |
+| `PLACE_SEARCH` | A guardian can find a safe zone by name. The words typed go to OpenStreetMap's free search, without the person's name or address. Limit: one search a second for the whole service |
+| `ROOM_MONITOR` | A guardian or caregiver can leave a spare phone near a small child. The page measures sound, and movement if chosen, on that phone. Only "loud sound" or "movement" is sent. No other page can use a microphone or camera |
 
-Sending messages outside the app (SMS, calls, email, push) is not built.
+SMS, calls and email are not built.

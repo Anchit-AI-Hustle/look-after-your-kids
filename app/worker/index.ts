@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { createApp, nextWake, sweep } from './app';
+import { createApp, deliver, nextWake, sweep } from './app';
 import type { Env } from './core';
 import { Vault } from './crypto';
 import { migrate, type Db } from './db';
@@ -11,6 +11,7 @@ interface Bindings extends Env { STORE: DurableObjectNamespace<Store>; ASSETS: F
 export class Store extends DurableObject<Bindings> {
   private db: Db;
   private app!: ReturnType<typeof createApp>;
+  private vault!: Vault;
   constructor(ctx: DurableObjectState, env: Bindings) {
     super(ctx, env);
     const sql = ctx.storage.sql;
@@ -22,7 +23,7 @@ export class Store extends DurableObject<Bindings> {
     };
     ctx.blockConcurrencyWhile(async () => {
       migrate(this.db, migrations);
-      this.app = createApp({ db: this.db, vault: await Vault.open(env.APP_KEY), env, afterWrite: () => this.plan() });
+      this.app = createApp({ db: this.db, vault: (this.vault = await Vault.open(env.APP_KEY)), env, net: (u, i) => fetch(u, i), afterWrite: () => { this.plan(); this.ring(); } });
       if ((await ctx.storage.getAlarm()) === null) this.plan();
     });
   }
@@ -31,13 +32,21 @@ export class Store extends DurableObject<Bindings> {
     try { at = nextWake(this.db, Date.now()); } catch (e) { console.error(JSON.stringify({ level: 'error', path: 'nextWake', message: String(e) })); }
     this.ctx.waitUntil(this.ctx.storage.setAlarm(at));
   }
-  async alarm() { try { sweep(this.db, Date.now(), this.env.LIVE_LOCATION === 'on'); } finally { this.plan(); } }
+  /** Sends phone alerts after the answer has gone out, so a slow push service never slows an SOS. */
+  private ring() { this.ctx.waitUntil(deliver({ db: this.db, vault: this.vault, env: this.env, now: Date.now(), net: (u, i) => fetch(u, i) }).catch((e) => console.error(JSON.stringify({ level: 'error', path: 'push', message: String(e) })))); }
+  async alarm() { try { sweep(this.db, Date.now(), this.env.LIVE_LOCATION === 'on'); } finally { this.plan(); this.ring(); } }
   async fetch(req: Request) { return this.app.fetch(req); }
 }
 
 export default {
   async fetch(req: Request, env: Bindings): Promise<Response> {
     const url = new URL(req.url);
+    if (url.pathname.startsWith('/room/')) {
+      // The only page a browser will ever let near a camera or microphone, and only while the owner has the switch on.
+      const page = await env.ASSETS.fetch(req), h = new Headers(page.headers);
+      if (env.ROOM_MONITOR === 'on') h.set('Permissions-Policy', 'geolocation=(), camera=(self), microphone=(self), payment=(), usb=()');
+      return new Response(page.body, { status: page.status, headers: h });
+    }
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     const headers = new Headers(req.headers);
     headers.set('x-public-host', url.host); // set here, so a caller cannot choose it
