@@ -133,6 +133,25 @@ test('wellbeing, links, lessons, care and screen plan', async () => {
   await nav(mum, 'Digital safety'); await expect(mum.getByText('evil.example').first()).toBeVisible(); await mum.getByLabel(/Minutes a day/).fill('60'); await submit(mum, 'Save plan'); await kid.goto('/who'); await expect(kid.getByText(/About 60 minutes a day/)).toBeVisible();
   await nav(mum, 'About Aarav'); await submit(mum, 'Add a routine'); await mum.getByLabel('Name', { exact: true }).fill('Milk'); await submit(mum, 'Add'); await submit(mum, 'Milk: done now'); await expect(mum.getByText('Fine for now')).toBeVisible();
 });
+test('daily care says what is next and why, and a place is found by name', async () => {
+  await mum.route('**/places?q=*', (r) => r.fulfill({ json: [{ name: 'Shaniwar Wada, Pune', lat: 18.5195, lng: 73.8553 }] })); // stubbed: no test traffic to OpenStreetMap
+  await nav(mum, 'Safe zones'); await mum.getByLabel('Find a place by name').fill('Shaniwar Wada'); await submit(mum, 'Find'); await submit(mum, 'Use Shaniwar Wada, Pune'); await expect(mum.getByLabel('Latitude')).toHaveValue('18.5195'); await expect(mum.getByText('Showing Shaniwar Wada, Pune.')).toBeVisible();
+  await nav(mum, 'About Aarav'); await expect(mum.getByText('1 in the last 24 hours')).toBeVisible();
+});
+test('phone alerts: turned on, tested and turned off', async () => {
+  // A test browser has no push service, so the browser's own part is stood in for. The server's part runs for real and refuses an unknown service.
+  await mum.addInitScript(() => { let sub: any = null; Object.assign(PushManager.prototype, { getSubscription: async () => sub, subscribe: async (o: any) => { if (!o.userVisibleOnly || o.applicationServerKey.length !== 87) throw new Error('bad key'); return (sub = { endpoint: 'https://fcm.googleapis.com/fcm/send/test', unsubscribe: async () => { sub = null; } }); } }); Notification.requestPermission = async () => 'granted'; });
+  await mum.goto('/settings'); await submit(mum, 'Turn on alerts'); await expect(mum.getByRole('button', { name: 'Send a test alert' })).toBeVisible(); await submit(mum, 'Turn off alerts'); await expect(mum.getByRole('button', { name: 'Turn on alerts' })).toBeVisible();
+});
+test('room listener: real microphone and camera path, only on its own page', async ({ browser }) => {
+  const { page: p, ctx } = await person(browser, 'spare'); await ctx.grantPermissions(['microphone', 'camera']); await p.goto('/sign-in'); await p.getByLabel('Email').fill('asha@example.test'); await p.getByLabel('Password').fill(PW); await submit(p, 'Sign in'); await expect(p.getByRole('link', { name: 'Aarav' }).first()).toBeVisible({ timeout: 20_000 });
+  const mic = () => p.evaluate(() => navigator.mediaDevices.getUserMedia({ audio: true }).then((s) => { s.getTracks().forEach((t) => t.stop()); return 'open'; }, (e) => e.name)); let b = problems.length; expect(await mic()).toBe('NotAllowedError'); problems.splice(b);
+  await p.goto(`/room/${childId}`); expect(await mic()).toBe('open'); expect((await p.request.get(`/room/${childId}`)).headers()['content-security-policy']).toContain("default-src 'self'");
+  // The browser's own test microphone only beeps, so a steady tone is played into the page instead.
+  await p.evaluate(() => { const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); navigator.mediaDevices.getUserMedia = async (o) => { const s = await real(o), a = new AudioContext(), tone = a.createOscillator(), out = a.createMediaStreamDestination(); tone.connect(out); tone.start(); return new MediaStream([...out.stream.getAudioTracks(), ...s.getVideoTracks()]); }; });
+  await p.getByLabel('Which room?').fill('Nursery'); await p.getByLabel(/Also tell me about movement/).check(); await submit(p, 'Start'); await expect(p.getByText('The microphone and the camera are on.')).toBeVisible(); await expect(p.getByText(/Your family was told/)).toBeVisible({ timeout: 15_000 }); await p.screenshot({ path: 'e2e/shots/room-phone.png', fullPage: true });
+  await mum.goto('/notifications'); await expect(mum.getByText('Loud sound: Nursery').first()).toBeVisible(); await submit(p, 'Stop'); await expect(p.getByRole('button', { name: 'Start' })).toBeVisible(); await p.goto('/settings'); await p.getByRole('button', { name: 'Sign out', exact: true }).last().click(); await expect(p).toHaveURL(/sign-in/); await ctx.close();
+});
 test('the administrator writes guidance, switches a module off and on, and people see it', async () => {
   const tab = (l: string) => owner.getByRole('navigation', { name: 'Admin panel' }).getByRole('link', { name: l }).click();
   await tab('What users see'); await owner.getByLabel('Who sees it').selectOption('children'); await owner.getByLabel('Title').fill('Rainy day tips'); await owner.getByLabel('Text').fill('Stay away from open drains.'); await owner.getByLabel('Show it to people now').check(); await submit(owner, 'Save notice'); await expect(owner.getByText('Showing')).toBeVisible(); await owner.screenshot({ path: 'e2e/shots/admin-content.png', fullPage: true });
@@ -155,7 +174,7 @@ test('every screen at three sizes: no accessibility faults, no sideways scroll, 
   const c = `/children/${childId}`, s = `/school/${schoolId}`, anon = (await person(browser, 'anon')).page, bad: string[] = [];
   const sets: [string, Page, string[]][] = [
     ['public', anon, ['/', '/privacy', '/sign-in', '/sign-up', '/recover', '/pair']],
-    ['parent', mum, ['/', '/children', '/family', '/emergencies', '/notifications', '/settings', '/join', '/register-school', incidentUrl, c, ...['journeys', 'school', 'transport', 'zones', 'alerts', 'reports', 'digital', 'wellbeing', 'contacts', 'permissions', 'history'].map((x) => `${c}/${x}`)]],
+    ['parent', mum, ['/', '/children', '/family', '/emergencies', '/notifications', '/settings', '/join', '/register-school', incidentUrl, `/room/${childId}`, c, ...['journeys', 'school', 'transport', 'zones', 'alerts', 'reports', 'digital', 'wellbeing', 'contacts', 'permissions', 'history'].map((x) => `${c}/${x}`)]],
     ['child', kid, ['/', '/tell', '/feel', '/learn', '/learn/body-rules', '/link', '/who']],
     ['school', head, [s, ...['students', `students/${childId}`, 'messages', 'attendance', 'pickup', 'transport', 'crew', 'emergency', 'reports', 'people', 'audit'].map((x) => `${s}/${x}`)]],
     ['lead', lead, [`${s}/cases`, caseUrl]], ['owner', owner, ['', '/schools', '/content', '/modules', '/log'].map((x) => '/platform' + x)],

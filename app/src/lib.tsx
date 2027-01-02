@@ -48,7 +48,7 @@ export interface Kid { id: string; name: string; birth_year: number; family_id: 
 export interface Note { id: string; kind: 'announcement' | 'guidance'; audience: string; title: string; body: string; url: string | null }
 export interface Me {
   actor: null | { kind: 'child'; id: string; name: string } | { kind: 'adult'; id: string; name: string; mfa: boolean; platformAdmin: boolean };
-  features: { liveLocation: boolean; evidence: boolean; vision: boolean; outsideAlerts: boolean };
+  features: { liveLocation: boolean; evidence: boolean; vision: boolean; outsideAlerts: boolean; places: boolean; room: boolean };
   modulesOff?: string[]; notices?: Note[];
   families: { id: string; name: string; is_owner: number; relation: string }[]; children: Kid[]; schools: { id: string; name: string; city: string; status: string; roles: string[] }[];
 }

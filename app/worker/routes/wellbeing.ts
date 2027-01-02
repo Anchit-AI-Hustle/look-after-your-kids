@@ -112,9 +112,16 @@ route('POST', '/child/lessons/:lesson', 'child', 'Finish a safety lesson', (x) =
 route('GET', '/children/:childId/lessons', 'guardian', 'Safety lessons the child finished', (x) => x.db.all('SELECT lesson, at FROM lessons_done WHERE child_id = ?', x.child.id));
 
 // daily care: what a small child is likely to need next, from what grown-ups wrote down. Simple arithmetic, never a reading of the child's face.
+/** The middle gap between recent notes, once there are three usable gaps. Nights and double taps are left out. A medicine time is never moved: it stays what the grown-up set. */
+function usual(kind: string, set: number, times: number[]) {
+  const gaps = times.slice(0, -1).map((t, i) => (t - times[i + 1]) / HOUR).filter((g) => g > set / 4 && g < set * 2).sort((a, b) => a - b);
+  if (kind === 'medicine' || gaps.length < 3) return { hours: set, learned: false };
+  return { hours: Math.round(Math.min(set * 1.5, Math.max(set / 2, gaps[gaps.length >> 1])) * 4) / 4, learned: true };
+}
 route('GET', '/children/:childId/care', 'carer', 'Daily routines with what is likely due next', (x) => x.db.all('SELECT id, kind, title, every_hours FROM routines WHERE child_id = ? ORDER BY created_at', x.child.id).map((r) => {
-  const logs = x.db.all('SELECT id, by_name, note, at FROM care_logs WHERE routine_id = ? ORDER BY at DESC LIMIT 8', r.id), due = logs[0] ? logs[0].at + r.every_hours * HOUR : null;
-  return { id: r.id, kind: r.kind, title: r.title, everyHours: r.every_hours, last: logs[0] ?? null, logs, dueAt: due, state: due === null ? 'no_log' : x.now >= due ? 'due' : x.now >= due - 30 * 60000 ? 'soon' : 'fine' };
+  const logs = x.db.all('SELECT id, by_name, note, at FROM care_logs WHERE routine_id = ? ORDER BY at DESC LIMIT 12', r.id), rhythm = usual(r.kind, r.every_hours, logs.map((l) => l.at)), due = logs[0] ? logs[0].at + rhythm.hours * HOUR : null;
+  const lastDay = x.db.get('SELECT count(*) n FROM care_logs WHERE routine_id = ? AND at > ?', r.id, x.now - DAY)!.n;
+  return { id: r.id, kind: r.kind, title: r.title, everyHours: r.every_hours, usualHours: rhythm.hours, learned: rhythm.learned, lastDay, last: logs[0] ?? null, logs, dueAt: due, state: due === null ? 'no_log' : x.now >= due ? 'due' : x.now >= due - 30 * 60000 ? 'soon' : 'fine' };
 }));
 route('POST', '/children/:childId/care', 'guardian', 'Add a routine such as meals, sleep or medicine', z.object({ kind: z.enum(['meal', 'water', 'sleep', 'medicine', 'nappy', 'other']), title: name, everyHours: z.number().min(0.5).max(72) }), (x) => { insert(x.db, 'routines', { id: uuid(), child_id: x.child.id, kind: x.body.kind, title: x.body.title, every_hours: x.body.everyHours, created_at: x.now }); });
 route('POST', '/children/:childId/care/:id/log', 'carer', 'Note that a routine was done', z.object({ note: z.string().max(200).default('') }), (x) => {

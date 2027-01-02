@@ -84,7 +84,7 @@ route('POST', '/auth/recover', 'open', 'Set a new password with a recovery code.
 route('POST', '/auth/logout', 'adult', 'Sign out this device', (x) => { x.db.run('DELETE FROM sessions WHERE id = ?', x.actor.sid); deleteCookie(x.c, COOKIE, { path: '/', secure: true }); });
 
 route('GET', '/me', 'open', 'Who is signed in, and what they can open', (x) => {
-  const features = { liveLocation: x.env.LIVE_LOCATION === 'on', evidence: x.env.EVIDENCE_UPLOADS === 'on', vision: x.env.VISION_EVENTS === 'on', outsideAlerts: false };
+  const features = { liveLocation: x.env.LIVE_LOCATION === 'on', evidence: x.env.EVIDENCE_UPLOADS === 'on', vision: x.env.VISION_EVENTS === 'on', outsideAlerts: x.env.PHONE_ALERTS === 'on', places: x.env.PLACE_SEARCH === 'on', room: x.env.ROOM_MONITOR === 'on' };
   const a = x.actor;
   if (!a) return { actor: null, features };
   if (a.kind === 'child') return { actor: { kind: 'child', id: a.id, name: a.name }, features, ...shown(x, 'children') };

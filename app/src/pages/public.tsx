@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
+import family from '../family.webp';
 import { Act, api, ApiError, Card, Form, Load, Page, say, stretch, useLoad, useMe, words } from '../lib';
 
 export const Brand = () => <Link to="/" className="brand"><img src="/icon.svg" alt="" width="34" height="34" />Look After Your Kids</Link>;
@@ -12,12 +13,12 @@ export function Landing() {
       <h1>Know they got there. Hear them when they need you.</h1>
       <p className="lead">A private place for a family and a school to look after a child together: a help button, trips with an arrival time, safe school pickup, and a quiet way to say something is wrong.</p>
       <div className="row"><Link className="btn primary" to="/sign-up">Create a family account</Link><Link className="btn" to="/sign-in">Sign in</Link><Link className="btn" to="/pair">This is my child’s phone</Link></div>
-    </div><img src="/icon.svg" alt="" className="sign" /></section>
+    </div><img src={family} alt="" width="1200" height="675" className="photo" /></section>
     <div className="crossing" aria-hidden="true" />
     <section className="promises">
       <div><h2>One tap for help</h2><p>Your child presses one button. Every guardian is told in the app, and reminded until someone says “I’m dealing with it”.</p></div>
       <div><h2>Only the right people</h2><p>A school sees only the children you linked to it. Other families see nothing. You can see who opened what.</p></div>
-      <div><h2>Never in secret</h2><p>No hidden tracking, no reading messages, no cameras or microphones. Your child can always see who sees what.</p></div>
+      <div><h2>Never in secret</h2><p>No hidden tracking, no reading messages, no camera or microphone on their phone. Your child can always see who sees what.</p></div>
     </section>
     <Card title="For schools" action={<Link className="btn" to="/sign-up">Register a school</Link>}><p>Roll call, bus trips, pickup checks and safeguarding cases. A school is checked by a person before it can reach any child’s record.</p></Card>
   </Shell>;
@@ -29,9 +30,11 @@ export function Privacy() {
     <h2>Who can see it</h2><p>Guardians in the same family. Caregivers you invite, for one child, until you stop it. Staff of a school you linked, limited by their job. The person who runs the service can verify schools but has no screen that opens a child’s record. They do hold the keys the service runs on, so choose a service run by someone you trust.</p>
     <h2>Reports a child makes to school</h2><p>A child may choose to tell only their school. If they do, guardians are not shown it here, because sometimes the worry is about home. The same applies to downloads and history.</p>
     <h2>Location</h2><p>Off unless the owner of this service turns it on and a guardian agrees for that child. Even then it is only used during a trip or an SOS, the child’s screen says so the whole time, and positions are erased after 7 days.</p>
-    <h2>What we never do</h2><p>Hidden tracking, reading private messages, switching on a camera or microphone, guessing feelings from a face, or labelling a child.</p>
+    <h2>Room listener</h2><p>A grown-up can leave a spare phone near a small child. It works only on a page they open and start themselves, and a sign stays on that screen. The sound and picture are measured on that phone and thrown away. Only “a loud sound” or “a movement” is sent. The owner of this service must switch it on first.</p>
+    <h2>Phone alerts</h2><p>If you turn them on, Google, Apple, Mozilla or Microsoft carries an empty message to your phone. It never holds a name or a reason.</p>
+    <h2>What we never do</h2><p>Hidden tracking, reading private messages, switching on a camera or microphone without you, guessing feelings from a face, or labelling a child.</p>
     <h2>Your choices</h2><p>You can download your child’s record, withdraw any permission, or erase the record from the Permissions page. A report made only to a school stays with that school.</p>
-    <h2>Emergencies</h2><p>This service tells people inside the app. It does not call the police or send text messages. If anyone is in danger, call 112. Children in India can call Childline on 1098.</p>
+    <h2>Emergencies</h2><p>This service tells people inside the app, and on their phones if they turn alerts on and the owner allows it. It does not call the police or send text messages. If anyone is in danger, call 112. Children in India can call Childline on 1098.</p>
   </div></Page></Shell>;
 }
 

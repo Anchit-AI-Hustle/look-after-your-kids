@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { Act, ago, api, ApiError, Card, CodeBox, Dialog, Empty, Form, Load, Notice, Notices, Page, Tag, useLoad, useMe, when, words, type F, type Kid } from '../lib';
-import { lessons } from '../lessons';
+import { careTips, lessons } from '../lessons';
 import { AlertList, IncidentRow, Map, Off } from './shared';
 import { statusTag } from './report';
 
@@ -61,15 +61,18 @@ export function ChildHome() {
   const { me } = useMe();
   return <Load of={r}>{(d) => <Page title={c.name} lead={c.access === 'caregiver' ? 'You help look after this child. You see emergencies, contacts, medical notes and trips.' : undefined}>
     {!me.modulesOff?.includes('care') && <Care c={c} />}
+    {me.features.room && <Card title="Room listener" action={<a className="btn small" href={`/room/${c.id}`}>Open on this device</a>} note="Leave a spare phone near a small child. It tells you about a loud sound. Nothing is recorded, and no sound or picture leaves that phone." />}
     <Card title="Medical note for emergencies">{c.access === 'guardian' ? <Form key={d.medical} submit="Save" reset={false} done="Saved" fields={[{ name: 'medical', label: 'Allergies, conditions, medicines', type: 'area', optional: true, value: d.medical, hint: 'Only what someone would need in an emergency. Caregivers see this. A school sees it only if you choose to share it.' }]} onSubmit={async (v) => { await api('PUT', `/children/${c.id}`, v); await r.reload(); }} /> : <p className="pre">{d.medical || 'Nothing written.'}</p>}</Card>
     {c.access === 'caregiver' && <Card title="Emergency contacts"><div className="calls">{d.contacts.map((k: any) => <a className="btn" key={k.id} href={`tel:${k.phone.replace(/[^+\d]/g, '')}`}>{k.name} ({k.relation})</a>)}</div></Card>}
   </Page>}</Load>;
 }
 function Care({ c }: { c: Kid }) {
   const r = useLoad<any[]>(`/children/${c.id}/care`, 60000), [add, setAdd] = useState(false), tone = { due: 'amber', soon: 'blue', fine: 'green', no_log: '' } as const;
-  return <Card title="Daily care" note="Useful for small children. When someone notes a meal, sleep or medicine, everyone sees when the next is likely due. It is worked out from your notes and nothing else." action={c.access === 'guardian' && <button className="btn small" onClick={() => setAdd(!add)}>{add ? 'Close' : 'Add a routine'}</button>}>
+  return <Card title="Daily care" note="Useful for small children. When someone notes a meal, sleep or medicine, everyone sees when the next is likely due. After four notes it follows your child’s own rhythm. Medicine always stays at the time you set." action={c.access === 'guardian' && <button className="btn small" onClick={() => setAdd(!add)}>{add ? 'Close' : 'Add a routine'}</button>}>
     {add && <Form submit="Add" fields={[{ name: 'kind', label: 'Type', type: 'select', options: ['meal', 'water', 'sleep', 'medicine', 'nappy', 'other'].map((k) => [k, words(k)] as const) }, { name: 'title', label: 'Name', hint: 'For example “Milk” or “Afternoon nap”.' }, { name: 'everyHours', label: 'Usually every how many hours?', type: 'number', min: 0.5, max: 72, step: 0.5, value: 4 }]} onSubmit={async (v) => { await api('POST', `/children/${c.id}/care`, v); setAdd(false); await r.reload(); }} />}
-    <Load of={r}>{(l) => l.length ? <ul className="list">{l.map((k) => <li key={k.id}><div><b>{k.title}</b> <Tag tone={tone[k.state as keyof typeof tone]}>{{ due: 'Likely due now', soon: 'Due soon', fine: 'Fine for now', no_log: 'No notes yet' }[k.state as string]}</Tag><br /><span>{k.last ? `Last: ${when(k.last.at)} by ${k.last.by_name}. Next about ${when(k.dueAt)}.` : `Every ${k.everyHours} hours`}</span></div><div className="row"><Act className="btn small primary" label={`${k.title}: done now`} run={async () => { await api('POST', `/children/${c.id}/care/${k.id}/log`, {}); await r.reload(); }}>Done now</Act>{c.access === 'guardian' && <Act className="btn small quiet" label={`Remove ${k.title}`} confirm={`Remove “${k.title}” and its notes?`} run={async () => { await api('DELETE', `/children/${c.id}/care/${k.id}`); await r.reload(); }}>Remove</Act>}</div></li>)}</ul> : <Empty>No routines yet.</Empty>}</Load></Card>;
+    <Load of={r}>{(l) => l.length ? <ul className="list">{l.map((k) => <li key={k.id}><div><b>{k.title}</b> <Tag tone={tone[k.state as keyof typeof tone]}>{{ due: 'Likely due now', soon: 'Due soon', fine: 'Fine for now', no_log: 'No notes yet' }[k.state as string]}</Tag><br /><span>{k.last ? `Last: ${when(k.last.at)} by ${k.last.by_name}. Next about ${when(k.dueAt)}. ${k.lastDay} in the last 24 hours.` : `Every ${k.everyHours} hours`}</span>{k.learned && k.usualHours !== k.everyHours && <><br /><span>Your notes show about every {k.usualHours} hours, so we use that. You set {k.everyHours}.</span></>}
+      {(k.state === 'due' || k.state === 'soon') && careTips[k.kind] && <details><summary>Tips for this</summary><ul>{careTips[k.kind].map((t) => <li key={t}>{t}</li>)}</ul></details>}
+      {k.logs.length > 1 && <details><summary>Earlier notes</summary><ul>{k.logs.slice(1).map((g: any) => <li key={g.id}>{when(g.at)}, {g.by_name}</li>)}</ul></details>}</div><div className="row"><Act className="btn small primary" label={`${k.title}: done now`} run={async () => { await api('POST', `/children/${c.id}/care/${k.id}/log`, {}); await r.reload(); }}>Done now</Act>{c.access === 'guardian' && <Act className="btn small quiet" label={`Remove ${k.title}`} confirm={`Remove “${k.title}” and its notes?`} run={async () => { await api('DELETE', `/children/${c.id}/care/${k.id}`); await r.reload(); }}>Remove</Act>}</div></li>)}</ul> : <Empty>No routines yet.</Empty>}</Load></Card>;
 }
 
 export function Journeys() {
@@ -89,12 +92,19 @@ export function Journeys() {
   </Page>;
 }
 
+function FindPlace({ childId, onFound }: { childId: string; onFound: (p: [number, number]) => void }) {
+  const [list, setList] = useState<{ name: string; lat: number; lng: number }[] | null>(null), [picked, setPicked] = useState('');
+  return <div className="stack"><Form submit="Find" fields={[{ name: 'q', label: 'Find a place by name', hint: 'A landmark, school or area. Leave out your door number: the words go to OpenStreetMap, without your name.' }]} onSubmit={async (v) => { setPicked(''); setList(await api('GET', `/children/${childId}/places?q=${encodeURIComponent(v.q)}`)); }} />
+    <div role="status">{picked ? <p>Showing {picked}. Tap the map to move it.</p> : list && !list.length ? <p>Nothing found. Try a bigger landmark or the area name.</p> : null}</div>
+    {list && list.length > 0 && <ul className="list">{list.map((p) => <li key={`${p.lat},${p.lng}`}><span>{p.name}</span><button type="button" className="btn small" aria-label={`Use ${p.name}`} onClick={() => { onFound([+p.lat.toFixed(6), +p.lng.toFixed(6)]); setPicked(p.name); setList(null); }}>Use</button></li>)}</ul>}</div>;
+}
+
 export function Zones() {
   const c = useKid(), { me } = useMe(), r = useLoad<any[]>(`/children/${c.id}/zones`), [at, setAt] = useState<[number, number] | null>(null), [radius, setRadius] = useState(150);
   return <Page title="Safe zones" lead="Places like home, school or a grandparent’s house. A trip can end at one, and you can hear when your child arrives or leaves during a trip.">
     {!me.features.liveLocation && <Off what="Live location">You can save places now. Arrival and leaving alerts start working once it is on.</Off>}
     <Card title="Your places"><Load of={r}>{(l) => l.length ? <ul className="list">{l.map((z) => <li key={z.id}><div><b>{z.name}</b><br /><span>{z.radius_m} m around. {[z.on_enter && 'Tells you on arrival', z.on_exit && 'Tells you on leaving'].filter(Boolean).join('. ') || 'No alerts'}</span></div><Act className="btn small" label={`Remove ${z.name}`} run={async () => { await api('DELETE', `/children/${c.id}/zones/${z.id}`); await r.reload(); }}>Remove</Act></li>)}</ul> : <Empty>No places yet.</Empty>}</Load></Card>
-    <Card title="Add a place" note="Tap the map to set the middle, or type the numbers from any map app."><Map point={at} radius={radius} onPick={setAt} label="Map to choose a place" />
+    <Card title="Add a place" note="Tap the map to set the middle, or type the numbers from any map app.">{me.features.places && <FindPlace childId={c.id} onFound={setAt} />}<Map point={at} radius={radius} onPick={setAt} label="Map to choose a place" />
       <div className="row"><button type="button" className="btn small" onClick={() => navigator.geolocation?.getCurrentPosition((p) => setAt([+p.coords.latitude.toFixed(6), +p.coords.longitude.toFixed(6)]))}>I am there now</button></div>
       <Form key={at?.join() ?? 'none'} submit="Save place" done="Saved" fields={[{ name: 'name', label: 'Name' }, { name: 'lat', label: 'Latitude', type: 'number', step: 0.000001, min: -90, max: 90, value: at?.[0] }, { name: 'lng', label: 'Longitude', type: 'number', step: 0.000001, min: -180, max: 180, value: at?.[1] }, { name: 'onEnter', label: 'Tell me when they arrive', type: 'check', value: true }, { name: 'onExit', label: 'Tell me when they leave', type: 'check', value: true }]} onSubmit={async (v) => { await api('POST', `/children/${c.id}/zones`, { ...v, radius }); setAt(null); await r.reload(); }}>
         <label className="field">How far around, {radius} m<input type="range" min="75" max="1000" step="25" value={radius} onChange={(e) => setRadius(+e.target.value)} /></label></Form></Card>

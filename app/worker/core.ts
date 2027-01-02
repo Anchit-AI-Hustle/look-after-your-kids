@@ -3,6 +3,7 @@ import { getCookie, setCookie } from 'hono/cookie';
 import type { z } from 'zod';
 import { insert, type Db, type Row, type Val } from './db';
 import type { Vault } from './crypto';
+import type { Net } from './push';
 
 export interface Env {
   APP_KEY: string;
@@ -12,6 +13,9 @@ export interface Env {
   LIVE_LOCATION?: string;
   EVIDENCE_UPLOADS?: string;
   VISION_EVENTS?: string;
+  PHONE_ALERTS?: string;
+  PLACE_SEARCH?: string;
+  ROOM_MONITOR?: string;
 }
 export type Role = 'admin' | 'safeguarding' | 'teacher' | 'transport';
 export type Actor =
@@ -42,7 +46,7 @@ export const featureOff = (what: string) => new Fail(403, 'feature_off', `${what
 export type Policy = 'open' | 'adult' | 'child' | 'guardian' | 'carer' | 'family' | 'incident' | 'report' | 'school-any' | 'platform' | 'machine' | { school: Role[] };
 
 export interface Ctx<B = any> {
-  c: Context; env: Env; db: Db; vault: Vault; now: number; actor: Actor; p: Record<string, string>; q: Record<string, string>; body: B;
+  c: Context; env: Env; db: Db; vault: Vault; now: number; net: Net; actor: Actor; p: Record<string, string>; q: Record<string, string>; body: B;
   child: Row; staffRoles: Role[]; incident: Row; report: Row;
 }
 export interface RouteDef { method: 'GET' | 'POST' | 'PUT' | 'DELETE'; path: string; policy: Policy; body?: z.ZodType; about: string; run: (x: Ctx) => unknown }
@@ -234,7 +238,7 @@ async function actorFrom(db: Db, vault: Vault, c: Context, now: number): Promise
     : { kind: 'child', id: s.child_id, name: s.child_name, sid: s.id, familyId: s.family_id };
 }
 
-export function createApp(deps: { db: Db; vault: Vault; env: Env; now?: () => number; afterWrite?: () => void }) {
+export function createApp(deps: { db: Db; vault: Vault; env: Env; now?: () => number; afterWrite?: () => void; net?: Net }) {
   const app = new Hono();
   const clock = deps.now ?? Date.now;
   app.onError((e, c) => {
@@ -252,7 +256,7 @@ export function createApp(deps: { db: Db; vault: Vault; env: Env; now?: () => nu
       }
       if (Number(c.req.header('content-length') ?? 0) > 1_500_000) throw new Fail(413, 'too_big', 'That is too large to send.');
       const actor = r.policy === 'machine' ? undefined : await actorFrom(deps.db, deps.vault, c, now);
-      const x = { c, env: deps.env, db: deps.db, vault: deps.vault, now, actor, p: c.req.param() as any, q: c.req.query(), body: undefined, staffRoles: [] } as unknown as Ctx;
+      const x = { c, env: deps.env, db: deps.db, vault: deps.vault, now, net: deps.net ?? fetch, actor, p: c.req.param() as any, q: c.req.query(), body: undefined, staffRoles: [] } as unknown as Ctx;
       await authorise(x, r.policy);
       const off = (Object.keys(MODULES) as Module[]).find((m) => MODULES[m].test(r.path));
       if (off && modulesOff(deps.db).includes(off)) throw new Fail(403, 'module_off', 'This part is switched off by the people who run this service.');

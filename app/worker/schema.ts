@@ -117,4 +117,14 @@ export const migrations: string[][] = [[
     // People at home who also work at the school. They may never read a report the child sent there, even after they leave the family.
     `CREATE TABLE report_blocked (report_id TEXT NOT NULL REFERENCES reports(id) ON DELETE CASCADE, user_id TEXT NOT NULL, PRIMARY KEY (report_id, user_id)) STRICT`,
   ],
+  [
+    `CREATE TABLE kv (k TEXT PRIMARY KEY, v TEXT NOT NULL) STRICT`,
+    // One row for each signed-in phone. Signing out or ending the session removes it.
+    `CREATE TABLE push_subs (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE, endpoint TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL) STRICT`,
+    `CREATE INDEX push_subs_user ON push_subs(user_id)`, `CREATE INDEX push_subs_session ON push_subs(session_id)`,
+    `ALTER TABLE notifications ADD COLUMN pushed_at INTEGER`, `UPDATE notifications SET pushed_at = created_at`,
+    `CREATE INDEX notifications_push ON notifications(id) WHERE urgent = 1 AND pushed_at IS NULL`,
+    `CREATE TABLE places (q_mac TEXT PRIMARY KEY, found TEXT NOT NULL, at INTEGER NOT NULL) STRICT`,
+    `CREATE TABLE room_watch (child_id TEXT PRIMARY KEY REFERENCES children(id) ON DELETE CASCADE, room TEXT NOT NULL, movement INTEGER NOT NULL, by_name TEXT NOT NULL, started_at INTEGER NOT NULL, seen_at INTEGER NOT NULL) STRICT`,
+  ],
 ];
