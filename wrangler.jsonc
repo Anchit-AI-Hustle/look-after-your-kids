@@ -1,0 +1,7 @@
+{
+  // Cloudflare Pages only: publish the site in web/, not the whole repository.
+  // The newer app in app/ has its own wrangler.jsonc and is deployed separately.
+  "name": "look-after-your-kids",
+  "compatibility_date": "2026-12-01",
+  "pages_build_output_dir": "./web"
+}
